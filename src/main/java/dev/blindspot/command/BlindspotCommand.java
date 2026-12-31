@@ -118,6 +118,9 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(ChatColor.GRAY + "Disguise IDs: stone=" + ChatColor.WHITE + plugin.getBlockStateCache().getStoneStateId()
                     + ChatColor.GRAY + " deepslate=" + ChatColor.WHITE + plugin.getBlockStateCache().getDeepslateStateId()
                     + ChatColor.GRAY + " air=" + ChatColor.WHITE + plugin.getBlockStateCache().getAirStateId());
+            sender.sendMessage(ChatColor.GRAY + "Anti-ESP: hidden=" + ChatColor.WHITE + plugin.getAntiEspEngine().getTotalEntitiesHidden()
+                    + ChatColor.GRAY + " shown=" + ChatColor.WHITE + plugin.getAntiEspEngine().getTotalEntitiesShown()
+                    + ChatColor.GRAY + " active=" + ChatColor.WHITE + plugin.getAntiEspEngine().getCurrentlyHiddenCount());
             return true;
         }
 
@@ -131,6 +134,9 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
             if (state == null) return true;
             boolean next = !state.isManualBypass();
             plugin.setBypass(target.getUniqueId(), next);
+            if (next) {
+                plugin.getAntiEspEngine().restoreViewer(plugin, plugin.getSchedulerBridge(), target);
+            }
             state.clearWorldCaches();
             plugin.refreshPlayerChunks(target);
             plugin.getMessages().send(sender, next ? "bypass-on" : "bypass-off", "%player%", target.getName());

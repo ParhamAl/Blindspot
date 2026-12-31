@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.3 — Anti-ESP Wall-Padding Fix, Lock-Free ChunkIndex & Badge Redesign
+- Fixed critical Anti-ESP wall-padding leak where entities hugging the far side of a 1-block wall could leak visibility when hitbox padding landed inside the wall voxel.
+- Replaced `synchronized (BitSet)` in `ChunkIndex` with a lock-free `AtomicLongArray` bitset using CAS for zero-contention concurrent raycasting.
+- Upgraded `AntiEspEngine` to restore both players and non-player entities on disable, `/bs off`, and `/bs bypass ON`, and pruned stale visibility entries/entity references to prevent memory leaks.
+- Added live Anti-ESP telemetry counters (`hidden`, `shown`, `active`) to `/bs stats`.
+- Kept `ChunkIndex` occluder indexing active in `PacketBridge` even when X-ray & Freecam are bypassed so Anti-ESP keeps accurate wall geometry.
+- Indexed newly placed protected blocks (chests, shulkers, spawners, etc.) in `BukkitProtectionListener.onBlockPlace` and marked them revealed for the placer to prevent ghosting.
+- Added `AntiEspEngineTest` (7 tests) and `LeakGuardTest` (3 tests) covering wall-padding regression, glowing, combat grace, blindness/darkness, lock-free concurrency, SeedVeil, effect hiding, and `/locate` spoof bounds (`25/25` unit tests total).
+- Redesigned README badges with a cohesive dark-obsidian palette, balanced rows, and crisp `Persian (FA)` label.
+
 ## 1.0.2 — Underground Structure & Lava Hiding
 - Added underground structure block masking (Trial Chambers copper/tuff/vaults, Ancient City sculk, amethyst geodes, cobwebs, rails) applied strictly below `hide-level` so surface builds stay untouched.
 - Enabled hidden lava masking (`lava.enabled: true`) by default so underground lava pockets do not expose cave silhouettes to X-ray or Freecam.

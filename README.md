@@ -8,24 +8,24 @@ Built for **CraftBukkit · Bukkit · Spigot · Paper · Purpur · Leaf · Folia*
 
 <br />
 
-[![Release](https://img.shields.io/github/v/release/ParhamAl/Blindspot?style=for-the-badge&color=00b894&label=Release)](https://github.com/ParhamAl/Blindspot/releases/latest)
-[![Build & Test](https://img.shields.io/github/actions/workflow/status/ParhamAl/Blindspot/build.yml?style=for-the-badge&color=0984e3&label=CI)](https://github.com/ParhamAl/Blindspot/actions/workflows/build.yml)
-![Tests Passing](https://img.shields.io/badge/Tests-15%2F15%20Passing-2ecc71?style=for-the-badge)
-![Zero DRM](https://img.shields.io/badge/DRM-Zero%20%2F%20Offline--First-8e44ad?style=for-the-badge)
+[![Release](https://img.shields.io/github/v/release/ParhamAl/Blindspot?style=for-the-badge&labelColor=0f172a&color=06b6d4&label=Release)](https://github.com/ParhamAl/Blindspot/releases/latest)
+[![Build & Test](https://img.shields.io/github/actions/workflow/status/ParhamAl/Blindspot/build.yml?style=for-the-badge&labelColor=0f172a&color=10b981&label=CI)](https://github.com/ParhamAl/Blindspot/actions/workflows/build.yml)
+![Tests Passing](https://img.shields.io/badge/Tests-25%2F25%20Passing-14b8a6?style=for-the-badge&labelColor=0f172a)
+![Zero DRM](https://img.shields.io/badge/DRM-Zero%20%C2%B7%20Offline-8b5cf6?style=for-the-badge&labelColor=0f172a)
 
-![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20--%201.21%2B-5865F2?style=for-the-badge&logo=minecraft&logoColor=white)
-![Java 8+ Bytecode](https://img.shields.io/badge/Bytecode-Java%208%2B%20(Build%20JDK%2017)-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![PacketEvents Bundled](https://img.shields.io/badge/PacketEvents-Bundled%20%26%20Relocated-0f4c75?style=for-the-badge)
-[![AGPL-3.0 License](https://img.shields.io/badge/License-AGPL--3.0-2980b9?style=for-the-badge)](LICENSE)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20--%2026.x-6366f1?style=for-the-badge&labelColor=0f172a&logo=minecraft&logoColor=white)
+![Java 8+ Bytecode](https://img.shields.io/badge/Bytecode-Java%208%2B-f59e0b?style=for-the-badge&labelColor=0f172a&logo=openjdk&logoColor=white)
+![PacketEvents Bundled](https://img.shields.io/badge/PacketEvents-Bundled-0ea5e9?style=for-the-badge&labelColor=0f172a)
+[![AGPL-3.0 License](https://img.shields.io/badge/License-AGPL--3.0-f43f5e?style=for-the-badge&labelColor=0f172a)](LICENSE)
 
 <br />
 
-[![English](https://img.shields.io/badge/Lang-English-1f6feb?style=flat-square)](README.md)
-[![Persian](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86-%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-238636?style=flat-square)](README_FA.md)
-[![Download v1.0.2](https://img.shields.io/badge/Download-v1.0.2%20JAR-8957e5?style=flat-square&logo=github)](https://github.com/ParhamAl/Blindspot/releases/latest)
-[![Changelog](https://img.shields.io/badge/Changelog-v1.0.2-0ea5e9?style=flat-square)](CHANGELOG.md)
-[![Report Bug](https://img.shields.io/badge/Report-Bug-da3633?style=flat-square)](https://github.com/ParhamAl/Blindspot/issues/new?template=bug_report.md)
-[![Request Feature](https://img.shields.io/badge/Request-Feature-d29922?style=flat-square)](https://github.com/ParhamAl/Blindspot/issues/new?template=feature_request.md)
+[![English](https://img.shields.io/badge/Lang-English-0ea5e9?style=flat-square&labelColor=0f172a)](README.md)
+[![Persian](https://img.shields.io/badge/Lang-Persian%20(FA)-10b981?style=flat-square&labelColor=0f172a)](README_FA.md)
+[![Download v1.0.3](https://img.shields.io/badge/Download-v1.0.3%20JAR-8b5cf6?style=flat-square&labelColor=0f172a&logo=github)](https://github.com/ParhamAl/Blindspot/releases/latest)
+[![Changelog](https://img.shields.io/badge/Changelog-v1.0.3-06b6d4?style=flat-square&labelColor=0f172a)](CHANGELOG.md)
+[![Report Bug](https://img.shields.io/badge/Report-Bug-f43f5e?style=flat-square&labelColor=0f172a)](https://github.com/ParhamAl/Blindspot/issues/new?template=bug_report.md)
+[![Request Feature](https://img.shields.io/badge/Request-Feature-f59e0b?style=flat-square&labelColor=0f172a)](https://github.com/ParhamAl/Blindspot/issues/new?template=feature_request.md)
 
 <br />
 

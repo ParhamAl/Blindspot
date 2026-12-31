@@ -22,22 +22,25 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Multi-ray line-of-sight Anti-ESP engine.
  *
- * Key production fix:
- *   Uses reversible Bukkit hide/show APIs (hidePlayer/showPlayer on all versions,
- *   plus reflective hideEntity/showEntity on Paper/Spigot 1.18+) while tracking ONLY
- *   entities hidden by Blindspot itself. That guarantees:
- *     1) Entities cleanly respawn with armor, metadata, and team colors when returning into LOS.
- *     2) Vanished staff members are NEVER accidentally un-vanished.
- *     3) All hidden entities are cleanly restored on disable/reload.
+ * Key production guarantees:
+ *   1) Wall-padding leak guard: rays whose target endpoint lands inside an opaque occluder
+ *      are rejected so entities hugging the far side of a 1-block wall are NEVER leaked.
+ *   2) Reversible Bukkit hide/show APIs (hidePlayer/showPlayer on all versions, plus reflective
+ *      hideEntity/showEntity on Paper/Spigot 1.18+) tracking ONLY entities hidden by Blindspot.
+ *   3) Full restore of both players and non-player entities on disable, /bs off, and /bs bypass ON.
+ *   4) Stale visibility pruning so long-running sessions never leak memory.
  */
 public final class AntiEspEngine {
 
@@ -58,8 +61,12 @@ public final class AntiEspEngine {
     }
 
     private final ChunkIndexManager indexManager;
-    // Viewer UUID -> set of target entity UUIDs hidden specifically by Blindspot
-    private final ConcurrentHashMap<UUID, Set<UUID>> hiddenByBlindspot = new ConcurrentHashMap<UUID, Set<UUID>>();
+    // Viewer UUID -> (target entity UUID -> hidden Entity ref for reversible player & non-player restore)
+    private final ConcurrentHashMap<UUID, ConcurrentHashMap<UUID, Entity>> hiddenEntitiesByBlindspot =
+            new ConcurrentHashMap<UUID, ConcurrentHashMap<UUID, Entity>>();
+
+    private final AtomicLong totalEntitiesHidden = new AtomicLong(0L);
+    private final AtomicLong totalEntitiesShown = new AtomicLong(0L);
 
     public AntiEspEngine(ChunkIndexManager indexManager) {
         this.indexManager = indexManager;
@@ -111,16 +118,35 @@ public final class AntiEspEngine {
         double midY = targetY + targetHeight * 0.5;
         double feetY = targetY + 0.1;
 
-        if (VoxelRaycaster.hasLineOfSight(eyeX, eyeY, eyeZ, targetX, headY, targetZ, lookup, maxSteps)) return true;
-        if (VoxelRaycaster.hasLineOfSight(eyeX, eyeY, eyeZ, targetX, midY, targetZ, lookup, maxSteps)) return true;
-        if (VoxelRaycaster.hasLineOfSight(eyeX, eyeY, eyeZ, targetX, feetY, targetZ, lookup, maxSteps)) return true;
+        if (canReachOpenPoint(eyeX, eyeY, eyeZ, targetX, headY, targetZ, lookup, maxSteps)) return true;
+        if (canReachOpenPoint(eyeX, eyeY, eyeZ, targetX, midY, targetZ, lookup, maxSteps)) return true;
+        if (canReachOpenPoint(eyeX, eyeY, eyeZ, targetX, feetY, targetZ, lookup, maxSteps)) return true;
         if (pad > 0.0) {
-            if (VoxelRaycaster.hasLineOfSight(eyeX, eyeY, eyeZ, targetX + pad, headY, targetZ, lookup, maxSteps)) return true;
-            if (VoxelRaycaster.hasLineOfSight(eyeX, eyeY, eyeZ, targetX - pad, headY, targetZ, lookup, maxSteps)) return true;
-            if (VoxelRaycaster.hasLineOfSight(eyeX, eyeY, eyeZ, targetX, headY, targetZ + pad, lookup, maxSteps)) return true;
-            if (VoxelRaycaster.hasLineOfSight(eyeX, eyeY, eyeZ, targetX, headY, targetZ - pad, lookup, maxSteps)) return true;
+            if (canReachOpenPoint(eyeX, eyeY, eyeZ, targetX + pad, headY, targetZ, lookup, maxSteps)) return true;
+            if (canReachOpenPoint(eyeX, eyeY, eyeZ, targetX - pad, headY, targetZ, lookup, maxSteps)) return true;
+            if (canReachOpenPoint(eyeX, eyeY, eyeZ, targetX, headY, targetZ + pad, lookup, maxSteps)) return true;
+            if (canReachOpenPoint(eyeX, eyeY, eyeZ, targetX, headY, targetZ - pad, lookup, maxSteps)) return true;
         }
         return false;
+    }
+
+    /**
+     * Prevents wall-padding ESP leaks: VoxelRaycaster skips the endpoint voxel itself,
+     * so if a padded ray lands inside a solid wall right in front of an entity, reject it.
+     */
+    private static boolean canReachOpenPoint(double eyeX, double eyeY, double eyeZ,
+                                             double tx, double ty, double tz,
+                                             VoxelRaycaster.OccluderLookup lookup,
+                                             int maxSteps) {
+        if (lookup.isOpaque(floor(tx), floor(ty), floor(tz))) {
+            return false;
+        }
+        return VoxelRaycaster.hasLineOfSight(eyeX, eyeY, eyeZ, tx, ty, tz, lookup, maxSteps);
+    }
+
+    private static int floor(double v) {
+        int i = (int) v;
+        return v < i ? i - 1 : i;
     }
 
     /**
@@ -144,10 +170,12 @@ public final class AntiEspEngine {
 
         List<EntitySnapshot> toHide = new ArrayList<EntitySnapshot>();
         List<EntitySnapshot> toShow = new ArrayList<EntitySnapshot>();
-        Set<UUID> ownedHidden = hiddenByBlindspot.computeIfAbsent(
-                viewerState.getUuid(), k -> ConcurrentHashMap.newKeySet());
+        ConcurrentHashMap<UUID, Entity> ownedHidden = hiddenEntitiesByBlindspot.computeIfAbsent(
+                viewerState.getUuid(), k -> new ConcurrentHashMap<UUID, Entity>());
+        Set<Integer> activeIds = new HashSet<Integer>(snapshots.size() * 2);
 
         for (EntitySnapshot snap : snapshots) {
+            activeIds.add(snap.entityId);
             double d2 = distSq(viewerState.getX(), viewerState.getEyeY(), viewerState.getZ(),
                     snap.x, snap.y + snap.height * 0.5, snap.z);
 
@@ -166,7 +194,9 @@ public final class AntiEspEngine {
                 viewerState.getEntityVisibility().put(snap.entityId, vis);
                 if (!visible) {
                     toHide.add(snap);
-                    ownedHidden.add(snap.entityUuid);
+                    if (snap.entityRef != null) {
+                        ownedHidden.put(snap.entityUuid, snap.entityRef);
+                    }
                 }
                 continue;
             }
@@ -176,7 +206,7 @@ public final class AntiEspEngine {
                 vis.setLastShownMs(now);
                 if (vis.isHidden()) {
                     vis.setHidden(false);
-                    if (ownedHidden.remove(snap.entityUuid)) {
+                    if (ownedHidden.remove(snap.entityUuid) != null) {
                         toShow.add(snap);
                     }
                 }
@@ -185,9 +215,21 @@ public final class AntiEspEngine {
                 boolean stickyExpired = (now - vis.getLastShownMs()) >= config.getEspMinVisibleMs();
                 if (!vis.isHidden() && stickyExpired && vis.getMissedScans() >= config.getEspHideAfterMissed()) {
                     vis.setHidden(true);
-                    ownedHidden.add(snap.entityUuid);
+                    if (snap.entityRef != null) {
+                        ownedHidden.put(snap.entityUuid, snap.entityRef);
+                    }
                     toHide.add(snap);
                 }
+            }
+        }
+
+        // Prune stale entity visibility entries & invalid entity references to prevent memory leaks.
+        viewerState.getEntityVisibility().keySet().removeIf(id -> !activeIds.contains(id));
+        Iterator<Map.Entry<UUID, Entity>> it = ownedHidden.entrySet().iterator();
+        while (it.hasNext()) {
+            Entity ref = it.next().getValue();
+            if (ref == null || !ref.isValid()) {
+                it.remove();
             }
         }
 
@@ -196,70 +238,153 @@ public final class AntiEspEngine {
         scheduler.runForEntity(viewerPlayer, () -> {
             if (!viewerPlayer.isOnline()) return;
             for (EntitySnapshot snap : toHide) {
-                applyHide(plugin, viewerPlayer, snap);
+                if (applyHide(plugin, viewerPlayer, snap)) {
+                    totalEntitiesHidden.incrementAndGet();
+                }
             }
             for (EntitySnapshot snap : toShow) {
-                applyShow(plugin, viewerPlayer, snap);
+                if (applyShow(plugin, viewerPlayer, snap)) {
+                    totalEntitiesShown.incrementAndGet();
+                }
             }
         });
     }
 
     public boolean isHiddenByBlindspot(UUID viewerUuid, UUID targetUuid) {
-        Set<UUID> set = hiddenByBlindspot.get(viewerUuid);
-        return set != null && set.contains(targetUuid);
+        ConcurrentHashMap<UUID, Entity> map = hiddenEntitiesByBlindspot.get(viewerUuid);
+        return map != null && map.containsKey(targetUuid);
     }
 
     public void clearViewer(UUID viewerUuid) {
-        hiddenByBlindspot.remove(viewerUuid);
+        hiddenEntitiesByBlindspot.remove(viewerUuid);
     }
 
-    public void restoreAll(JavaPlugin plugin) {
-        for (Map.Entry<UUID, Set<UUID>> entry : hiddenByBlindspot.entrySet()) {
-            Player viewer = Bukkit.getPlayer(entry.getKey());
+    /**
+     * Restores all players & non-player entities hidden by Blindspot for a single viewer (Folia-safe).
+     */
+    public void restoreViewer(JavaPlugin plugin, SchedulerBridge scheduler, Player viewer) {
+        if (viewer == null || !viewer.isOnline()) return;
+        ConcurrentHashMap<UUID, Entity> map = hiddenEntitiesByBlindspot.remove(viewer.getUniqueId());
+        if (map == null || map.isEmpty()) return;
+
+        final List<Map.Entry<UUID, Entity>> entries = new ArrayList<Map.Entry<UUID, Entity>>(map.entrySet());
+        scheduler.runForEntity(viewer, () -> {
+            if (!viewer.isOnline()) return;
+            for (Map.Entry<UUID, Entity> entry : entries) {
+                if (restoreEntry(plugin, viewer, entry.getKey(), entry.getValue())) {
+                    totalEntitiesShown.incrementAndGet();
+                }
+            }
+        });
+    }
+
+    /**
+     * Restores all entities hidden by Blindspot across every online viewer (Folia-safe).
+     */
+    public void restoreAll(JavaPlugin plugin, SchedulerBridge scheduler) {
+        List<UUID> viewerIds = new ArrayList<UUID>(hiddenEntitiesByBlindspot.keySet());
+        for (UUID viewerId : viewerIds) {
+            Player viewer = Bukkit.getPlayer(viewerId);
+            if (viewer != null && viewer.isOnline()) {
+                restoreViewer(plugin, scheduler, viewer);
+            } else {
+                hiddenEntitiesByBlindspot.remove(viewerId);
+            }
+        }
+    }
+
+    /**
+     * Synchronous restore used only during plugin onDisable().
+     */
+    public void restoreAllImmediate(JavaPlugin plugin) {
+        for (Map.Entry<UUID, ConcurrentHashMap<UUID, Entity>> viewerEntry : hiddenEntitiesByBlindspot.entrySet()) {
+            Player viewer = Bukkit.getPlayer(viewerEntry.getKey());
             if (viewer == null || !viewer.isOnline()) continue;
-            for (UUID targetId : entry.getValue()) {
-                Player target = Bukkit.getPlayer(targetId);
-                if (target != null && target.isOnline()) {
-                    try {
-                        viewer.showPlayer(plugin, target);
-                    } catch (Throwable ignored) {
-                    }
+            for (Map.Entry<UUID, Entity> targetEntry : viewerEntry.getValue().entrySet()) {
+                if (restoreEntry(plugin, viewer, targetEntry.getKey(), targetEntry.getValue())) {
+                    totalEntitiesShown.incrementAndGet();
                 }
             }
         }
-        hiddenByBlindspot.clear();
+        hiddenEntitiesByBlindspot.clear();
     }
 
-    private void applyHide(JavaPlugin plugin, Player viewer, EntitySnapshot snap) {
+    private boolean restoreEntry(JavaPlugin plugin, Player viewer, UUID targetId, Entity entityRef) {
+        try {
+            if (entityRef instanceof Player) {
+                Player target = (Player) entityRef;
+                if (target.isOnline()) {
+                    viewer.showPlayer(plugin, target);
+                    return true;
+                }
+                return false;
+            }
+            Player targetPlayer = Bukkit.getPlayer(targetId);
+            if (targetPlayer != null && targetPlayer.isOnline()) {
+                viewer.showPlayer(plugin, targetPlayer);
+                return true;
+            }
+            if (SHOW_ENTITY_METHOD != null && entityRef != null && entityRef.isValid()) {
+                SHOW_ENTITY_METHOD.invoke(viewer, plugin, entityRef);
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private boolean applyHide(JavaPlugin plugin, Player viewer, EntitySnapshot snap) {
         if (snap.playerUuid != null) {
             Player target = Bukkit.getPlayer(snap.playerUuid);
             if (target != null && target.isOnline()) {
                 viewer.hidePlayer(plugin, target);
+                return true;
             }
-            return;
+            return false;
         }
         if (HIDE_ENTITY_METHOD != null && snap.entityRef != null && snap.entityRef.isValid()) {
             try {
                 HIDE_ENTITY_METHOD.invoke(viewer, plugin, snap.entityRef);
+                return true;
             } catch (Throwable ignored) {
             }
         }
+        return false;
     }
 
-    private void applyShow(JavaPlugin plugin, Player viewer, EntitySnapshot snap) {
+    private boolean applyShow(JavaPlugin plugin, Player viewer, EntitySnapshot snap) {
         if (snap.playerUuid != null) {
             Player target = Bukkit.getPlayer(snap.playerUuid);
             if (target != null && target.isOnline()) {
                 viewer.showPlayer(plugin, target);
+                return true;
             }
-            return;
+            return false;
         }
         if (SHOW_ENTITY_METHOD != null && snap.entityRef != null && snap.entityRef.isValid()) {
             try {
                 SHOW_ENTITY_METHOD.invoke(viewer, plugin, snap.entityRef);
+                return true;
             } catch (Throwable ignored) {
             }
         }
+        return false;
+    }
+
+    public long getTotalEntitiesHidden() {
+        return totalEntitiesHidden.get();
+    }
+
+    public long getTotalEntitiesShown() {
+        return totalEntitiesShown.get();
+    }
+
+    public int getCurrentlyHiddenCount() {
+        int count = 0;
+        for (ConcurrentHashMap<UUID, Entity> map : hiddenEntitiesByBlindspot.values()) {
+            count += map.size();
+        }
+        return count;
     }
 
     public boolean shouldProtectEntity(Entity entity, BlindspotConfig config) {

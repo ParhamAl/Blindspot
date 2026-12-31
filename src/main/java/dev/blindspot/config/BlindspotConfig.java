@@ -445,6 +445,12 @@ public final class BlindspotConfig {
         return new BlindspotConfig(main, xray, freecam, esp, det);
     }
 
+    public static BlindspotConfig fromMemory(FileConfiguration main, FileConfiguration xray,
+                                             FileConfiguration freecam, FileConfiguration esp,
+                                             FileConfiguration det) {
+        return new BlindspotConfig(main, xray, freecam, esp, det);
+    }
+
     public boolean isWorldEnabled(String worldName) {
         if (worldName == null) return false;
         return matchesWorldRules(worldName, compiledIncludeRules, compiledExcludeRules);

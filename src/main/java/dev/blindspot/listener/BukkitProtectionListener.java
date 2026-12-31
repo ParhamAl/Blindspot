@@ -175,8 +175,35 @@ public final class BukkitProtectionListener implements Listener {
         ChunkIndex idx = plugin.getChunkIndexManager().get(
                 block.getWorld().getUID(), block.getX() >> 4, block.getZ() >> 4);
         if (idx != null) {
-            boolean solid = plugin.getMaterialRegistry().isOccluder(block.getType());
+            Material mat = block.getType();
+            MaterialRegistry reg = plugin.getMaterialRegistry();
+            boolean solid = reg.isOccluder(mat);
             idx.setOccluder(block.getX() & 15, block.getY(), block.getZ() & 15, solid);
+
+            // Immediately index newly placed protected blocks (chests, shulkers, spawners, etc.)
+            // and mark them revealed for the placing player to prevent ghosting.
+            if (reg.isProtected(mat)) {
+                try {
+                    int stateId = io.github.retrooper.packetevents.util.SpigotConversionUtil
+                            .fromBukkitBlockData(block.getBlockData()).getGlobalId();
+                    int disguise = (block.getWorld().getEnvironment() == org.bukkit.World.Environment.NORMAL && block.getY() < 0)
+                            ? plugin.getBlockStateCache().getDeepslateStateId()
+                            : (block.getWorld().getEnvironment() == org.bukkit.World.Environment.NETHER
+                            ? plugin.getBlockStateCache().getNetherrackStateId()
+                            : (block.getWorld().getEnvironment() == org.bukkit.World.Environment.THE_END
+                            ? plugin.getBlockStateCache().getEndStoneStateId()
+                            : plugin.getBlockStateCache().getStoneStateId()));
+                    boolean sticky = reg.isSticky(mat);
+                    idx.putProtected(block.getX(), block.getY(), block.getZ(), stateId, sticky, reg.isOre(mat), disguise);
+
+                    PlayerState placer = plugin.getPlayerState(event.getPlayer().getUniqueId());
+                    if (placer != null) {
+                        long packed = dev.blindspot.core.model.BlockPos.pack(block.getX(), block.getY(), block.getZ());
+                        placer.markRevealed(packed, System.currentTimeMillis(), sticky);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
             idx.bumpEpoch();
         }
     }

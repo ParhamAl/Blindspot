@@ -2,12 +2,12 @@ package dev.blindspot.core.world;
 
 import dev.blindspot.core.model.BlockPos;
 
-import java.util.BitSet;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicLongArray;
 
 /**
  * Compact, thread-safe snapshot of a single loaded chunk.
@@ -25,8 +25,8 @@ public final class ChunkIndex {
     private final int height;
     private final AtomicLong epoch = new AtomicLong(1L);
 
-    // Synchronized compact bitset for fast O(1) occlusion checks off-thread.
-    private final BitSet occluders;
+    // Lock-free bitset for O(1) occlusion checks across concurrent raycast worker threads.
+    private final AtomicLongArray occluders;
     private final ConcurrentHashMap<Long, Integer> protectedBlocks = new ConcurrentHashMap<Long, Integer>();
     private final Set<Long> stickyBlocks = ConcurrentHashMap.newKeySet();
     private final Set<Long> oreBlocks = ConcurrentHashMap.newKeySet();
@@ -41,7 +41,8 @@ public final class ChunkIndex {
         this.chunkZ = chunkZ;
         this.minY = minY;
         this.height = Math.max(16, maxY - minY);
-        this.occluders = new BitSet(16 * 16 * this.height);
+        int bits = 16 * 16 * this.height;
+        this.occluders = new AtomicLongArray((bits + 63) >>> 6);
     }
 
     public int getChunkX() {
@@ -79,17 +80,22 @@ public final class ChunkIndex {
     public void setOccluder(int localX, int worldY, int localZ, boolean solid) {
         int idx = toIndex(localX, worldY, localZ);
         if (idx < 0) return;
-        synchronized (occluders) {
-            occluders.set(idx, solid);
+        int wordIdx = idx >>> 6;
+        long mask = 1L << (idx & 63);
+        while (true) {
+            long current = occluders.get(wordIdx);
+            long updated = solid ? (current | mask) : (current & ~mask);
+            if (current == updated || occluders.compareAndSet(wordIdx, current, updated)) {
+                return;
+            }
         }
     }
 
     public boolean isOccluder(int localX, int worldY, int localZ) {
         int idx = toIndex(localX, worldY, localZ);
         if (idx < 0) return false;
-        synchronized (occluders) {
-            return occluders.get(idx);
-        }
+        long word = occluders.get(idx >>> 6);
+        return (word & (1L << (idx & 63))) != 0L;
     }
 
     public void putProtected(int worldX, int worldY, int worldZ, int stateId,
@@ -185,8 +191,8 @@ public final class ChunkIndex {
     }
 
     public void clearDynamicData() {
-        synchronized (occluders) {
-            occluders.clear();
+        for (int i = 0; i < occluders.length(); i++) {
+            occluders.set(i, 0L);
         }
         protectedBlocks.clear();
         stickyBlocks.clear();

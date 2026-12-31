@@ -95,8 +95,10 @@ public final class PacketBridge extends PacketListenerAbstract {
         boolean bypassEsp = plugin.isBypassedEsp(state, config);
 
         // 1. Chunk Data Masking (Anti-Xray + Anti-Freecam + Skybase)
+        // Even if Xray & Freecam are bypassed, still index occluders when Anti-ESP is active!
         if (type == PacketType.Play.Server.CHUNK_DATA) {
-            if (bypassXray && bypassFreecam) return;
+            boolean needIndexForEsp = config.isAntiEspEnabled() && !bypassEsp;
+            if (bypassXray && bypassFreecam && !needIndexForEsp) return;
             if (config.isProtectKeepAlive()
                     && !plugin.getTpsGovernor().tryAcquireChunkTask(config.getMaxPendingChunkTasks())) {
                 return;

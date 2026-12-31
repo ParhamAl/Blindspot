@@ -230,7 +230,7 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
         } catch (Throwable ignored) {
         }
         if (workerPool != null) workerPool.shutdown();
-        if (antiEspEngine != null) antiEspEngine.restoreAll(this);
+        if (antiEspEngine != null) antiEspEngine.restoreAllImmediate(this);
         if (discordWebhook != null) discordWebhook.stop();
         if (shaderPackServer != null) shaderPackServer.stop();
         if (webPanelServer != null) webPanelServer.stop();
@@ -593,7 +593,12 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
 
     // Getters
     public boolean isRuntimeEnabled() { return runtimeEnabled.get(); }
-    public void setRuntimeEnabled(boolean enabled) { this.runtimeEnabled.set(enabled); }
+    public void setRuntimeEnabled(boolean enabled) {
+        this.runtimeEnabled.set(enabled);
+        if (!enabled && antiEspEngine != null && schedulerBridge != null) {
+            antiEspEngine.restoreAll(this, schedulerBridge);
+        }
+    }
     public BlindspotConfig getActiveConfig() { return activeConfig; }
     public MessageManager getMessages() { return messages; }
     public VersionBridge getVersionBridge() { return versionBridge; }
