@@ -20,22 +20,25 @@ hide-level:
 # even a 1-block solid wall stay 100% hidden.
 strict-cave:
   enabled: true
-  # SURFACE_ONLY: 100% solid rock underground when on the surface (blocks freecam),
-  # and instant full-distance cave loading once you physically descend below hide-level
-  # (zero receding deepslate walls inside caves!). ALWAYS: wall-aware BFS even underground.
-  mode: "SURFACE_ONLY"
-  # Hysteresis blocks above hide-level before re-entering surface masking (prevents flicker)
+  # CONNECTED_CAVERN (recommended): Pure 6-connected air flood-fill from your body
+  #   up to view-radius with NO directional/LOS cutoffs — entire open caves load
+  #   smoothly in all directions, while EVERY disconnected cave, mineshaft, dungeon,
+  #   base, or room behind even a 1-block wall stays 100% solid rock to Freecam!
+  # ALWAYS: stricter wall-aware 3D BFS + Line-Of-Sight mode.
+  # SURFACE_ONLY: masks caves only while player is above hide-level.
+  mode: "CONNECTED_CAVERN"
+  # Hysteresis blocks above hide-level before re-entering surface masking (SURFACE_ONLY)
   surface-hysteresis: 8
   # 360-degree connected-air near-corner buffer (strictly blocked by solid walls)
   shell-radius: 16
-  # Forward line-of-sight view distance inside open caves (up to 48 blocks)
-  view-radius: 44
-  # Extra open-air steps around visible cave curves/overhangs (0..4)
+  # Cavern flood-fill radius in blocks (up to 80 in CONNECTED_CAVERN mode)
+  view-radius: 64
+  # Extra open-air steps around visible cave curves/overhangs (ALWAYS mode, 0..4)
   bend-allowance: 2
   # Cap BFS voxels visited per scan for bounded CPU cost
-  max-visited-voxels: 40000
-  # Cap newly opened block packets per scan (follow-up 50ms burst opens remaining shell)
-  max-packets-per-scan: 4096
+  max-visited-voxels: 100000
+  # Cap newly opened blocks per scan (batched via MultiBlockChange packets)
+  max-packets-per-scan: 16384
   strict-close-delay-ms: 10000
   # Keep swimming, crawling, and gliding players from seeing blank walls
   include-body-center-and-feet: true

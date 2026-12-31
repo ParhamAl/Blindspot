@@ -155,6 +155,83 @@ class CaveVisibilitySolverTest {
         assertFalse(visible.contains(BlockPos.pack(3, 21, 3)), "Diagonal wall corner must never leak into Room B");
     }
 
+    @Test
+    void connectedCavernRevealsFullMegaCaveWithoutDotOrLosCutoff() {
+        Set<Long> solid = fillBox(-65, 14, -8, 65, 30, 8);
+        // Huge curving cavern stretching from x=-55..55 with solid pillars blocking straight LOS
+        carveBox(solid, -55, 20, -4, 55, 24, 4);
+        // Solid pillars inside the cavern
+        for (int y = 20; y <= 24; y++) {
+            for (int z = -2; z <= 2; z++) {
+                solid.add(BlockPos.pack(15, y, z));
+                solid.add(BlockPos.pack(-15, y, z));
+            }
+        }
+
+        CaveVisibilitySolver.VoxelLookup lookup = makeLookup(solid);
+        Set<Long> visible = new HashSet<Long>();
+
+        CaveVisibilitySolver.findConnectedCavernVoxels(
+                0.5, 21.62, 0.5, 20.0,
+                0.5, 21.62, 0.5,
+                HIDE_LEVEL, 16, 64, 100000, true,
+                lookup, (x, y, z) -> visible.add(BlockPos.pack(x, y, z)) || true
+        );
+
+        assertTrue(visible.contains(BlockPos.pack(50, 22, 0)),
+                "Open mega-cave far ahead behind pillars must be revealed");
+        assertTrue(visible.contains(BlockPos.pack(-50, 22, 0)),
+                "Open mega-cave far behind player must be revealed (no dot cutoff)");
+    }
+
+    @Test
+    void dugDown1x2ShaftNeverLeaksNeighboringCavesOrEscapesViaSurface() {
+        Set<Long> solid = fillBox(-20, 20, -20, 20, 63, 20);
+        // Player digs a 1x2 shaft from surface y=64 down to y=33 at (0,y,0..1)
+        carveBox(solid, 0, 33, 0, 0, 63, 1);
+        // Neighboring sealed cave ONLY 2 blocks away at x=2..8, y=30..38, z=-3..3
+        carveBox(solid, 2, 30, -3, 8, 38, 3);
+        // Separate cave open to the surface 10 blocks away at x=-10..-6, y=30..63, z=-2..2
+        carveBox(solid, -10, 30, -2, -6, 63, 2);
+
+        CaveVisibilitySolver.VoxelLookup lookup = makeLookup(solid);
+        Set<Long> visible = new HashSet<Long>();
+
+        CaveVisibilitySolver.findConnectedCavernVoxels(
+                0.5, 34.62, 0.5, 33.0,
+                0.5, 34.62, 0.5,
+                HIDE_LEVEL, 16, 64, 100000, true,
+                lookup, (x, y, z) -> visible.add(BlockPos.pack(x, y, z)) || true
+        );
+
+        assertTrue(visible.contains(BlockPos.pack(0, 33, 1)), "Own dug shaft must stay open");
+        assertFalse(visible.contains(BlockPos.pack(3, 34, 0)),
+                "Adjacent sealed cave 2 blocks away must NEVER leak in CONNECTED_CAVERN mode");
+        assertFalse(visible.contains(BlockPos.pack(-8, 35, 0)),
+                "Separate surface-connected cave must NEVER leak by escaping above hideLevel");
+    }
+
+    @Test
+    void connectedCavernBlockedByOneBlockWall() {
+        Set<Long> solid = fillBox(-5, 15, -5, 15, 28, 5);
+        carveBox(solid, -2, 20, -2, 2, 24, 2);
+        carveBox(solid, 4, 20, -2, 10, 24, 2);
+
+        CaveVisibilitySolver.VoxelLookup lookup = makeLookup(solid);
+        Set<Long> visible = new HashSet<Long>();
+
+        CaveVisibilitySolver.findConnectedCavernVoxels(
+                0.5, 21.62, 0.5, 20.0,
+                0.5, 21.62, 0.5,
+                HIDE_LEVEL, 16, 64, 100000, true,
+                lookup, (x, y, z) -> visible.add(BlockPos.pack(x, y, z)) || true
+        );
+
+        assertTrue(visible.contains(BlockPos.pack(2, 22, 0)));
+        assertFalse(visible.contains(BlockPos.pack(4, 22, 0)),
+                "1-block wall must completely block disconnected room");
+    }
+
     private static Set<Long> fillBox(int x1, int y1, int z1, int x2, int y2, int z2) {
         Set<Long> set = new HashSet<Long>();
         for (int x = x1; x <= x2; x++) {

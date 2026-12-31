@@ -132,8 +132,8 @@ public final class PacketBridge extends PacketListenerAbstract {
                             && state.getEyeY() < config.getHideLevelForWorld(worldName) + 16) {
                         int pCX = ((int) Math.floor(state.getX())) >> 4;
                         int pCZ = ((int) Math.floor(state.getZ())) >> 4;
-                        if (Math.abs(wrapper.getColumn().getX() - pCX) <= 4
-                                && Math.abs(wrapper.getColumn().getZ() - pCZ) <= 4) {
+                        if (Math.abs(wrapper.getColumn().getX() - pCX) <= 5
+                                && Math.abs(wrapper.getColumn().getZ() - pCZ) <= 5) {
                             plugin.requestImmediateRevealScan(player, state);
                         }
                     }

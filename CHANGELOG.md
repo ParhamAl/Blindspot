@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.7 — `CONNECTED_CAVERN` Anti-Freecam & `MultiBlockChange` Batching
+- Added **`CONNECTED_CAVERN`** (new default for `strict-cave.mode`): pure 6-connected air flood-fill from the player's server-side body up to `view-radius: 64` (configurable up to `80`) with **zero directional (`dot`) or LOS/pillar cutoffs**.
+- Fixes **BOTH** issues simultaneously:
+  - **Underground Freecam completely blocked**: digging down into rock at any Y level and toggling Freecam NEVER reveals neighboring sealed caves, mineshafts, Trial Chambers, dungeons, bases, or lava pockets behind even a 1-block wall or diagonal corner.
+  - **Anti-Escape Surface Collar**: when underground (`eyeY < hide-level`), flood-fill stops strictly at `hide-level` so Freecam cannot climb a 1x2 shaft across the surface sky into a different cave.
+  - **No receding walls inside open caves**: entire connected caverns open smoothly in all directions behind pillars and around curves up to 64–80 blocks.
+- Batched section updates in `XrayRevealEngine` using `WrapperPlayServerMultiBlockChange` (one packet per 16×16×16 section instead of thousands of individual `BlockChange` packets) for fast, lag-free cavern loading.
+- Added sparse per-section bitsets (`SparseCavernScratch`) in `CaveVisibilitySolver` with lazy stamp resets for zero-GC, minimal-RAM flood-fills.
+- Added 3 unit tests in `CaveVisibilitySolverTest` (`40/40` JUnit 5 tests passing).
+
 ## 1.0.6 — Instant Full-Cave Loading (`SURFACE_ONLY`) & Zero-False-Positive Staff Alerts
 - Added depth-aware `strict-cave.mode: "SURFACE_ONLY"` (default) with `surface-hysteresis: 8`: while on the surface, everything below `hide-level` is solid rock (blocks Freecam completely); once you physically descend below `hide-level`, cave air loads 100% instantly at full render distance with **zero receding deepslate walls**, while Anti-Xray (ores, storage, spawners, redstone, underground structures, TileEntity stripping) and Anti-ESP stay 100% active.
 - Fixed underground lava masking in `SURFACE_ONLY` mode to hide only sealed lava pockets (all 6 neighbors occluding) when underground so natural cave lava lakes never turn into fake stone walls.

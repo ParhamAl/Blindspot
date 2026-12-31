@@ -3,6 +3,7 @@ package dev.blindspot.protection.xray;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockChange;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerMultiBlockChange;
 import dev.blindspot.compat.BlockStateCache;
 import dev.blindspot.config.BlindspotConfig;
 import dev.blindspot.core.model.BlockPos;
@@ -15,6 +16,7 @@ import org.bukkit.entity.Player;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -232,41 +234,58 @@ public final class XrayRevealEngine {
                 }
             };
 
-            CaveVisibilitySolver.findVisibleCaveVoxels(
-                    eyeX, eyeY, eyeZ,
-                    state.getY(),
-                    state.getYaw(), state.getPitch(),
-                    aheadX, aheadY, aheadZ,
-                    config.getHideLevelForWorld(state.getWorldName()),
-                    config.getStrictCaveRadius(),
-                    config.getStrictCaveViewRadius(),
-                    config.getStrictCaveBendAllowance(),
-                    config.getStrictCaveMaxVisited(),
-                    config.isIncludeBodyCenterAndFeet(),
-                    caveLookup,
-                    (bx, by, bz) -> {
-                        int gx = (bx >> 4) - centerCX + gridHalf;
-                        int gz = (bz >> 4) - centerCZ + gridHalf;
-                        if (gx < 0 || gx >= gridDim || gz < 0 || gz >= gridDim) return true;
-                        ChunkIndex idx = grid[gx * gridDim + gz];
-                        if (idx == null) return true;
+            CaveVisibilitySolver.VoxelVisitor visitor = (bx, by, bz) -> {
+                int gx = (bx >> 4) - centerCX + gridHalf;
+                int gz = (bz >> 4) - centerCZ + gridHalf;
+                if (gx < 0 || gx >= gridDim || gz < 0 || gz >= gridDim) return true;
+                ChunkIndex idx = grid[gx * gridDim + gz];
+                if (idx == null) return true;
 
-                        long packed = BlockPos.pack(bx, by, bz);
-                        Integer realState = idx.getFreecamRealState(packed);
-                        if (realState != null) {
-                            if (state.getStrictOpenCaves().containsKey(packed)) {
-                                state.getStrictOpenCaves().put(packed, now + closeDelay);
-                            } else if (freecamOpenPackets[0] < maxPackets) {
-                                state.getStrictOpenCaves().put(packed, now + closeDelay);
-                                updates.add(new BlockUpdate(bx, by, bz, realState));
-                                freecamOpenPackets[0]++;
-                            } else {
-                                hasMoreCaveBlocks[0] = true;
-                            }
-                        }
-                        return true;
+                long packed = BlockPos.pack(bx, by, bz);
+                Integer realState = idx.getFreecamRealState(packed);
+                if (realState != null) {
+                    if (state.getStrictOpenCaves().containsKey(packed)) {
+                        state.getStrictOpenCaves().put(packed, now + closeDelay);
+                    } else if (freecamOpenPackets[0] < maxPackets) {
+                        state.getStrictOpenCaves().put(packed, now + closeDelay);
+                        updates.add(new BlockUpdate(bx, by, bz, realState));
+                        freecamOpenPackets[0]++;
+                    } else {
+                        hasMoreCaveBlocks[0] = true;
                     }
-            );
+                }
+                return true;
+            };
+
+            if (config.isConnectedCavernMode()) {
+                CaveVisibilitySolver.findConnectedCavernVoxels(
+                        eyeX, eyeY, eyeZ,
+                        state.getY(),
+                        aheadX, aheadY, aheadZ,
+                        config.getHideLevelForWorld(state.getWorldName()),
+                        config.getStrictCaveRadius(),
+                        config.getStrictCaveViewRadius(),
+                        config.getStrictCaveMaxVisited(),
+                        config.isIncludeBodyCenterAndFeet(),
+                        caveLookup,
+                        visitor
+                );
+            } else {
+                CaveVisibilitySolver.findVisibleCaveVoxels(
+                        eyeX, eyeY, eyeZ,
+                        state.getY(),
+                        state.getYaw(), state.getPitch(),
+                        aheadX, aheadY, aheadZ,
+                        config.getHideLevelForWorld(state.getWorldName()),
+                        config.getStrictCaveRadius(),
+                        config.getStrictCaveViewRadius(),
+                        config.getStrictCaveBendAllowance(),
+                        config.getStrictCaveMaxVisited(),
+                        config.isIncludeBodyCenterAndFeet(),
+                        caveLookup,
+                        visitor
+                );
+            }
 
             // Re-hide expired cave voxels exclusively here (matches BlockChange packets cleanly)
             Iterator<Map.Entry<Long, Long>> it = state.getStrictOpenCaves().entrySet().iterator();
@@ -345,8 +364,48 @@ public final class XrayRevealEngine {
     }
 
     private void sendUpdates(Player player, List<BlockUpdate> updates) {
+        if (updates.size() <= 4) {
+            for (BlockUpdate u : updates) {
+                sendBlockChange(player, u.x, u.y, u.z, u.stateId);
+            }
+            return;
+        }
+        // Batch updates per 16x16x16 section using MultiBlockChange (100x fewer packets for large caverns!)
+        Map<Long, List<BlockUpdate>> bySection = new HashMap<Long, List<BlockUpdate>>();
         for (BlockUpdate u : updates) {
-            sendBlockChange(player, u.x, u.y, u.z, u.stateId);
+            int sx = u.x >> 4;
+            int sy = u.y >> 4;
+            int sz = u.z >> 4;
+            long secKey = (((long) (sx & 0x3FFFFF)) << 42)
+                    | (((long) (sz & 0x3FFFFF)) << 20)
+                    | (sy & 0xFFFFFL);
+            bySection.computeIfAbsent(secKey, k -> new ArrayList<BlockUpdate>()).add(u);
+        }
+        for (List<BlockUpdate> sectionList : bySection.values()) {
+            if (sectionList.size() == 1) {
+                BlockUpdate u = sectionList.get(0);
+                sendBlockChange(player, u.x, u.y, u.z, u.stateId);
+                continue;
+            }
+            BlockUpdate first = sectionList.get(0);
+            Vector3i secPos = new Vector3i(first.x >> 4, first.y >> 4, first.z >> 4);
+            WrapperPlayServerMultiBlockChange.EncodedBlock[] encoded =
+                    new WrapperPlayServerMultiBlockChange.EncodedBlock[sectionList.size()];
+            for (int i = 0; i < sectionList.size(); i++) {
+                BlockUpdate u = sectionList.get(i);
+                encoded[i] = new WrapperPlayServerMultiBlockChange.EncodedBlock(
+                        u.stateId, u.x & 15, u.y & 15, u.z & 15);
+            }
+            try {
+                WrapperPlayServerMultiBlockChange packet =
+                        new WrapperPlayServerMultiBlockChange(secPos, Boolean.TRUE, encoded);
+                PacketEvents.getAPI().getPlayerManager().sendPacket(player, packet);
+            } catch (Throwable ignored) {
+                // Fallback to individual BlockChange if anything unexpected occurs
+                for (BlockUpdate u : sectionList) {
+                    sendBlockChange(player, u.x, u.y, u.z, u.stateId);
+                }
+            }
         }
     }
 

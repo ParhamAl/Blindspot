@@ -303,14 +303,20 @@ public final class BlindspotConfig {
         }
         this.worldHideLevels = Collections.unmodifiableMap(levels);
         this.strictCaveEnabled = freecam.getBoolean("strict-cave.enabled", true);
-        String rawMode = freecam.getString("strict-cave.mode", "SURFACE_ONLY");
-        this.strictCaveMode = "ALWAYS".equalsIgnoreCase(rawMode) ? "ALWAYS" : "SURFACE_ONLY";
+        String rawMode = freecam.getString("strict-cave.mode", "CONNECTED_CAVERN");
+        if ("ALWAYS".equalsIgnoreCase(rawMode)) {
+            this.strictCaveMode = "ALWAYS";
+        } else if ("SURFACE_ONLY".equalsIgnoreCase(rawMode)) {
+            this.strictCaveMode = "SURFACE_ONLY";
+        } else {
+            this.strictCaveMode = "CONNECTED_CAVERN";
+        }
         this.surfaceHysteresis = clamp(freecam.getInt("strict-cave.surface-hysteresis", 8), 2, 24);
         this.strictCaveRadius = clamp(freecam.getInt("strict-cave.shell-radius", 16), 4, 32);
-        this.strictCaveViewRadius = clamp(freecam.getInt("strict-cave.view-radius", 44), 16, 48);
+        this.strictCaveViewRadius = clamp(freecam.getInt("strict-cave.view-radius", 64), 16, 80);
         this.strictCaveBendAllowance = clamp(freecam.getInt("strict-cave.bend-allowance", 2), 0, 4);
-        this.strictCaveMaxVisited = clamp(freecam.getInt("strict-cave.max-visited-voxels", 40000), 4096, 131072);
-        this.strictCaveMaxPacketsPerScan = clamp(freecam.getInt("strict-cave.max-packets-per-scan", 4096), 256, 16384);
+        this.strictCaveMaxVisited = clamp(freecam.getInt("strict-cave.max-visited-voxels", 100000), 4096, 200000);
+        this.strictCaveMaxPacketsPerScan = clamp(freecam.getInt("strict-cave.max-packets-per-scan", 16384), 256, 32768);
         this.strictCloseDelayMs = clampLong(freecam.getLong("strict-cave.strict-close-delay-ms", 10000L), 500L, 60000L);
         this.includeBodyCenterAndFeet = freecam.getBoolean("strict-cave.include-body-center-and-feet", true);
         this.ignoreNonFullOccluders = freecam.getBoolean("strict-cave.ignore-non-full-occluders", true);
@@ -644,6 +650,7 @@ public final class BlindspotConfig {
     public boolean isStrictCaveEnabled() { return strictCaveEnabled; }
     public String getStrictCaveMode() { return strictCaveMode; }
     public boolean isSurfaceOnlyCaveMode() { return "SURFACE_ONLY".equalsIgnoreCase(strictCaveMode); }
+    public boolean isConnectedCavernMode() { return "CONNECTED_CAVERN".equalsIgnoreCase(strictCaveMode); }
     public int getSurfaceHysteresis() { return surfaceHysteresis; }
     public int getStrictCaveRadius() { return strictCaveRadius; }
     public int getStrictCaveViewRadius() { return strictCaveViewRadius; }

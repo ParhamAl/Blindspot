@@ -10,7 +10,7 @@ Built for **CraftBukkit · Bukkit · Spigot · Paper · Purpur · Leaf · Folia*
 
 [![Release](https://img.shields.io/github/v/release/ParhamAl/Blindspot?style=for-the-badge&labelColor=0f172a&color=06b6d4&label=Release)](https://github.com/ParhamAl/Blindspot/releases/latest)
 [![Build & Test](https://img.shields.io/github/actions/workflow/status/ParhamAl/Blindspot/build.yml?style=for-the-badge&labelColor=0f172a&color=10b981&label=CI)](https://github.com/ParhamAl/Blindspot/actions/workflows/build.yml)
-![Tests Passing](https://img.shields.io/badge/Tests-37%2F37%20Passing-14b8a6?style=for-the-badge&labelColor=0f172a)
+![Tests Passing](https://img.shields.io/badge/Tests-40%2F40%20Passing-14b8a6?style=for-the-badge&labelColor=0f172a)
 ![Zero DRM](https://img.shields.io/badge/DRM-Zero%20%C2%B7%20Offline-8b5cf6?style=for-the-badge&labelColor=0f172a)
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20--%2026.x-6366f1?style=for-the-badge&labelColor=0f172a&logo=minecraft&logoColor=white)
@@ -22,8 +22,8 @@ Built for **CraftBukkit · Bukkit · Spigot · Paper · Purpur · Leaf · Folia*
 
 [![English](https://img.shields.io/badge/Lang-English-0ea5e9?style=flat-square&labelColor=0f172a)](README.md)
 [![Persian](https://img.shields.io/badge/Lang-Persian%20(FA)-10b981?style=flat-square&labelColor=0f172a)](README_FA.md)
-[![Download v1.0.6](https://img.shields.io/badge/Download-v1.0.6%20JAR-8b5cf6?style=flat-square&labelColor=0f172a&logo=github)](https://github.com/ParhamAl/Blindspot/releases/latest)
-[![Changelog](https://img.shields.io/badge/Changelog-v1.0.6-06b6d4?style=flat-square&labelColor=0f172a)](CHANGELOG.md)
+[![Download v1.0.7](https://img.shields.io/badge/Download-v1.0.7%20JAR-8b5cf6?style=flat-square&labelColor=0f172a&logo=github)](https://github.com/ParhamAl/Blindspot/releases/latest)
+[![Changelog](https://img.shields.io/badge/Changelog-v1.0.7-06b6d4?style=flat-square&labelColor=0f172a)](CHANGELOG.md)
 [![Report Bug](https://img.shields.io/badge/Report-Bug-f43f5e?style=flat-square&labelColor=0f172a)](https://github.com/ParhamAl/Blindspot/issues/new?template=bug_report.md)
 [![Request Feature](https://img.shields.io/badge/Request-Feature-f59e0b?style=flat-square&labelColor=0f172a)](https://github.com/ParhamAl/Blindspot/issues/new?template=feature_request.md)
 
