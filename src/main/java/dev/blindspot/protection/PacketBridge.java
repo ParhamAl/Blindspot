@@ -237,15 +237,14 @@ public final class PacketBridge extends PacketListenerAbstract {
             return;
         }
 
-        // 8. Hide distant equipment
+        // 8. Hide distant equipment (cancel instead of sending an illegal 0-entry list,
+        // which breaks protocol & downstream PacketEvents listeners such as GrimAC!)
         if (type == PacketType.Play.Server.ENTITY_EQUIPMENT && config.isHideDistantEquipment()) {
             try {
                 WrapperPlayServerEntityEquipment eq = new WrapperPlayServerEntityEquipment(event);
                 PlayerState.EntityVisibility vis = state.getEntityVisibility().get(eq.getEntityId());
                 if (vis != null && vis.isHidden()) {
-                    eq.setEquipment(Collections.emptyList());
-                    event.setLastUsedWrapper(eq);
-                    event.markForReEncode(true);
+                    event.setCancelled(true);
                 }
             } catch (Throwable ignored) {
             }
