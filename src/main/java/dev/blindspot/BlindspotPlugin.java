@@ -392,6 +392,35 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
         }
     }
 
+    /**
+     * Triggers chunk refreshes around a player so toggling bypass/reveal takes effect immediately.
+     */
+    public void refreshPlayerChunks(Player player) {
+        if (player == null || !player.isOnline()) return;
+        schedulerBridge.runForEntity(player, () -> {
+            if (!player.isOnline()) return;
+            org.bukkit.World w = player.getWorld();
+            int cx = player.getLocation().getChunk().getX();
+            int cz = player.getLocation().getChunk().getZ();
+            int r = Math.min(4, Math.max(2, w.getViewDistance() / 2));
+            for (int x = cx - r; x <= cx + r; x++) {
+                for (int z = cz - r; z <= cz + r; z++) {
+                    final int fx = x;
+                    final int fz = z;
+                    org.bukkit.Location loc = new org.bukkit.Location(w, (fx << 4) + 8, 64, (fz << 4) + 8);
+                    schedulerBridge.runAtLocation(loc, () -> {
+                        try {
+                            if (w.isChunkLoaded(fx, fz)) {
+                                w.refreshChunk(fx, fz);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                }
+            }
+        });
+    }
+
     public void removePlayerState(UUID uuid) {
         if (uuid != null) {
             playerStates.remove(uuid);

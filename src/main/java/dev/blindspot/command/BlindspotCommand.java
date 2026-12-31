@@ -110,6 +110,14 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
                     + ChatColor.GRAY + " | Protected blocks: " + ChatColor.WHITE + plugin.getChunkIndexManager().getTotalProtectedBlocks());
             sender.sendMessage(ChatColor.GRAY + "Decoys: " + ChatColor.WHITE + plugin.getDecoyManager().getTotalDecoys()
                     + ChatColor.GRAY + " | State cache capacity: " + ChatColor.WHITE + plugin.getBlockStateCache().getCapacity());
+            sender.sendMessage(ChatColor.GRAY + "Masked chunks: " + ChatColor.WHITE + plugin.getChunkMasker().getTotalChunksMasked()
+                    + ChatColor.GRAY + " (unmod: " + plugin.getChunkMasker().getTotalChunksUnmodified() + ")"
+                    + ChatColor.GRAY + " | Xray: " + ChatColor.WHITE + plugin.getChunkMasker().getTotalBlocksMasked()
+                    + ChatColor.GRAY + " | Freecam: " + ChatColor.WHITE + plugin.getChunkMasker().getTotalFreecamMasked()
+                    + ChatColor.GRAY + " | TE stripped: " + ChatColor.WHITE + plugin.getChunkMasker().getTotalTileEntitiesStripped());
+            sender.sendMessage(ChatColor.GRAY + "Disguise IDs: stone=" + ChatColor.WHITE + plugin.getBlockStateCache().getStoneStateId()
+                    + ChatColor.GRAY + " deepslate=" + ChatColor.WHITE + plugin.getBlockStateCache().getDeepslateStateId()
+                    + ChatColor.GRAY + " air=" + ChatColor.WHITE + plugin.getBlockStateCache().getAirStateId());
             return true;
         }
 
@@ -123,6 +131,8 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
             if (state == null) return true;
             boolean next = !state.isManualBypass();
             plugin.setBypass(target.getUniqueId(), next);
+            state.clearWorldCaches();
+            plugin.refreshPlayerChunks(target);
             plugin.getMessages().send(sender, next ? "bypass-on" : "bypass-off", "%player%", target.getName());
             return true;
         }

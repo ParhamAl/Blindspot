@@ -27,11 +27,22 @@ public final class ChunkMasker {
 
     private final BlockStateCache stateCache;
     private final ChunkIndexManager indexManager;
+    private final java.util.concurrent.atomic.AtomicLong totalChunksMasked = new java.util.concurrent.atomic.AtomicLong(0L);
+    private final java.util.concurrent.atomic.AtomicLong totalBlocksMasked = new java.util.concurrent.atomic.AtomicLong(0L);
+    private final java.util.concurrent.atomic.AtomicLong totalFreecamMasked = new java.util.concurrent.atomic.AtomicLong(0L);
+    private final java.util.concurrent.atomic.AtomicLong totalTileEntitiesStripped = new java.util.concurrent.atomic.AtomicLong(0L);
+    private final java.util.concurrent.atomic.AtomicLong totalChunksUnmodified = new java.util.concurrent.atomic.AtomicLong(0L);
 
     public ChunkMasker(BlockStateCache stateCache, ChunkIndexManager indexManager) {
         this.stateCache = stateCache;
         this.indexManager = indexManager;
     }
+
+    public long getTotalChunksMasked() { return totalChunksMasked.get(); }
+    public long getTotalBlocksMasked() { return totalBlocksMasked.get(); }
+    public long getTotalFreecamMasked() { return totalFreecamMasked.get(); }
+    public long getTotalTileEntitiesStripped() { return totalTileEntitiesStripped.get(); }
+    public long getTotalChunksUnmodified() { return totalChunksUnmodified.get(); }
 
     /**
      * Masks a PacketEvents chunk column in place and refreshes the corresponding ChunkIndex.
@@ -80,6 +91,8 @@ public final class ChunkMasker {
                 && distSqToPlayer >= (double) config.getSkybaseMinDistance() * config.getSkybaseMinDistance();
 
         boolean modified = false;
+        long chunkMaskedXray = 0L;
+        long chunkMaskedFreecam = 0L;
 
         for (int sIdx = 0; sIdx < sections.length; sIdx++) {
             BaseChunk section = sections[sIdx];
@@ -109,6 +122,7 @@ public final class ChunkMasker {
                                 if (d2 > keepR * keepR) {
                                     index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
                                     section.set(lx, ly, lz, envFill);
+                                    chunkMaskedFreecam++;
                                     modified = true;
                                 }
                             }
@@ -153,6 +167,7 @@ public final class ChunkMasker {
                             }
 
                             section.set(lx, ly, lz, disguise);
+                            chunkMaskedXray++;
                             modified = true;
                         } else if (belowHideLevel && !occluder) {
                             // Keep non-occluders (e.g. torches, rails, stairs) hidden below hide-level
@@ -163,6 +178,7 @@ public final class ChunkMasker {
                             if (d2 > keepR * keepR) {
                                 index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
                                 section.set(lx, ly, lz, envFill);
+                                chunkMaskedFreecam++;
                                 modified = true;
                             }
                         }
@@ -201,11 +217,19 @@ public final class ChunkMasker {
                         java.lang.reflect.Field f = Column.class.getDeclaredField("tileEntities");
                         f.setAccessible(true);
                         f.set(column, filtered);
+                        totalTileEntitiesStripped.addAndGet(original.length - kept.size());
                         modified = true;
                     } catch (Throwable ignored) {
                     }
                 }
             }
+        }
+        if (modified) {
+            totalChunksMasked.incrementAndGet();
+            totalBlocksMasked.addAndGet(chunkMaskedXray);
+            totalFreecamMasked.addAndGet(chunkMaskedFreecam);
+        } else {
+            totalChunksUnmodified.incrementAndGet();
         }
         return modified;
     }

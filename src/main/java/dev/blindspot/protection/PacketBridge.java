@@ -111,6 +111,20 @@ public final class PacketBridge extends PacketListenerAbstract {
                 if (modified) {
                     event.setLastUsedWrapper(wrapper);
                     event.markForReEncode(true);
+                    if (config.isDebug() && plugin.getChunkMasker().getTotalChunksMasked() <= 3) {
+                        plugin.getLogger().info("[DEBUG] Masked chunk (" + wrapper.getColumn().getX() + ","
+                                + wrapper.getColumn().getZ() + ") for " + player.getName()
+                                + " | totalMaskedChunks=" + plugin.getChunkMasker().getTotalChunksMasked()
+                                + " xray=" + plugin.getChunkMasker().getTotalBlocksMasked()
+                                + " freecam=" + plugin.getChunkMasker().getTotalFreecamMasked()
+                                + " teStripped=" + plugin.getChunkMasker().getTotalTileEntitiesStripped()
+                                + " stoneId=" + plugin.getBlockStateCache().getStoneStateId()
+                                + " deepslateId=" + plugin.getBlockStateCache().getDeepslateStateId()
+                                + " airId=" + plugin.getBlockStateCache().getAirStateId()
+                                + " minY=" + state.getWorldMinY() + " maxY=" + state.getWorldMaxY()
+                                + " sections=" + (wrapper.getColumn().getChunks() != null ? wrapper.getColumn().getChunks().length : -1)
+                                + " hideLevel=" + config.getHideLevelForWorld(worldName));
+                    }
                 }
             } catch (Throwable ex) {
                 if (config.isDebug()) {

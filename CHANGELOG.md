@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 — Diagnostics, Spawn Chunk & GrimAC Fixes
+- Fixed initial spawn `CHUNK_DATA` packets sent before `PlayerJoinEvent` so first-join chunks are always masked.
+- Stripped embedded `TileEntity` entries from `CHUNK_DATA` and cancelled `BLOCK_ENTITY_DATA` packets for hidden blocks (blocks ChestESP/SpawnerESP NBT reads).
+- Fixed `ENTITY_EQUIPMENT` packet handling to cancel instead of sending an illegal 0-entry list (fixes GrimAC `IndexOutOfBoundsException` kick on Folia 26.3).
+- Raised default Anti-Freecam `hide-level` from `16` to `52` for stronger underground base/cave protection.
+- Added chunk-masking diagnostics (`masked chunks`, `xray`, `freecam`, `TE stripped`, disguise state IDs) in `/bs stats` and debug logs.
+- Added immediate chunk refresh (`refreshPlayerChunks`) when toggling `/bs bypass`.
+
 ## 1.0.0 — Initial Open-Source Release
 - Zero-DRM, offline-first architecture with shaded & relocated PacketEvents and FoliaLib.
 - Compiled against `spigot-api:1.16.5-R0.1-SNAPSHOT` with Java 8 bytecode target for broad server compatibility (`1.16.5 – 1.21+`, Bukkit/Spigot/Paper/Purpur/Leaf/Folia).
