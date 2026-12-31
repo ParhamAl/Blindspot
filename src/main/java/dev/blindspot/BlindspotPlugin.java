@@ -402,7 +402,7 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
             org.bukkit.World w = player.getWorld();
             int cx = player.getLocation().getChunk().getX();
             int cz = player.getLocation().getChunk().getZ();
-            int r = Math.min(8, Math.max(4, w.getViewDistance()));
+            int r = Math.min(12, Math.max(6, w.getViewDistance() + 2));
             for (int x = cx - r; x <= cx + r; x++) {
                 for (int z = cz - r; z <= cz + r; z++) {
                     final int fx = x;
@@ -419,6 +419,19 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
                 }
             }
         });
+    }
+
+    /**
+     * Clears per-world caches and refreshes visible chunks for all online players.
+     */
+    public void refreshAllOnlinePlayerChunks() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            PlayerState st = playerStates.get(p.getUniqueId());
+            if (st != null) {
+                st.clearWorldCaches();
+            }
+            refreshPlayerChunks(p);
+        }
     }
 
     public void removePlayerState(UUID uuid) {
@@ -597,6 +610,9 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
         this.runtimeEnabled.set(enabled);
         if (!enabled && antiEspEngine != null && schedulerBridge != null) {
             antiEspEngine.restoreAll(this, schedulerBridge);
+        }
+        if (schedulerBridge != null) {
+            refreshAllOnlinePlayerChunks();
         }
     }
     public BlindspotConfig getActiveConfig() { return activeConfig; }

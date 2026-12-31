@@ -50,4 +50,19 @@ class PlayerStateAndChunkEpochTest {
         assertFalse(state.consumeSpawnCheckBudget(2, 1020L));
         assertTrue(state.consumeSpawnCheckBudget(2, 1060L));
     }
+
+    @Test
+    void gameModeFlagsUpdateImmediately() {
+        PlayerState state = new PlayerState(UUID.randomUUID(), "Switcher");
+        assertFalse(state.isInCreative());
+        assertFalse(state.isInSpectator());
+
+        state.setGameModeFlags(false, true);
+        assertFalse(state.isInCreative());
+        assertTrue(state.isInSpectator());
+
+        state.setGameModeFlags(true, false);
+        assertTrue(state.isInCreative());
+        assertFalse(state.isInSpectator());
+    }
 }

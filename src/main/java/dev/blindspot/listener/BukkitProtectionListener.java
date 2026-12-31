@@ -2,12 +2,14 @@ package dev.blindspot.listener;
 
 import dev.blindspot.BlindspotPlugin;
 import dev.blindspot.compat.MaterialRegistry;
+import dev.blindspot.compat.WorldHeightCompat;
 import dev.blindspot.config.BlindspotConfig;
 import dev.blindspot.core.model.PlayerState;
 import dev.blindspot.core.world.ChunkIndex;
 import dev.blindspot.detection.DecoyManager;
 import org.bukkit.Chunk;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
@@ -25,11 +27,14 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.util.Vector;
 
 import java.util.List;
 import java.util.UUID;
@@ -90,6 +95,58 @@ public final class BukkitProtectionListener implements Listener {
             state.clearWorldCaches();
             plugin.capturePlayerSnapshot(player, state);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onGameModeChange(PlayerGameModeChangeEvent event) {
+        Player player = event.getPlayer();
+        PlayerState state = plugin.createOrGetPlayerState(player);
+        BlindspotConfig config = plugin.getActiveConfig();
+
+        boolean wasBypassed = plugin.isBypassedXray(state, config)
+                || plugin.isBypassedFreecam(state, config)
+                || plugin.isBypassedEsp(state, config);
+
+        GameMode next = event.getNewGameMode();
+        state.setGameModeFlags(next == GameMode.CREATIVE, next == GameMode.SPECTATOR);
+
+        boolean nowBypassed = plugin.isBypassedXray(state, config)
+                || plugin.isBypassedFreecam(state, config)
+                || plugin.isBypassedEsp(state, config);
+
+        if (wasBypassed != nowBypassed) {
+            if (nowBypassed) {
+                plugin.getAntiEspEngine().restoreViewer(plugin, plugin.getSchedulerBridge(), player);
+            }
+            state.clearWorldCaches();
+            plugin.refreshPlayerChunks(player);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        Location to = event.getTo();
+        if (to == null || to.getWorld() == null) return;
+        Player player = event.getPlayer();
+        PlayerState state = plugin.createOrGetPlayerState(player);
+        Vector vel = player.getVelocity();
+        GameMode gm = player.getGameMode();
+        org.bukkit.World w = to.getWorld();
+        state.updateSnapshot(
+                w.getUID(), w.getName(),
+                to.getX(), to.getY(), to.getZ(), to.getY() + player.getEyeHeight(),
+                to.getYaw(), to.getPitch(),
+                vel.getX(), vel.getY(), vel.getZ(),
+                player.isSwimming(), player.isGliding(), false,
+                state.isBlinded(), state.isDarkened(),
+                gm == GameMode.CREATIVE, gm == GameMode.SPECTATOR,
+                player.isOp()
+        );
+        state.updateWorldMetadata(
+                w.getEnvironment(),
+                WorldHeightCompat.getMinHeight(w),
+                WorldHeightCompat.getMaxHeight(w)
+        );
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

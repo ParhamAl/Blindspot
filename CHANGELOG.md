@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 — Instant GameMode/Spectator Chunk Re-Masking & Teleport Sync
+- Fixed critical leak where chunks loaded while in Spectator Mode (with `spectator-bypass: true`) remained permanently unmasked in the client after switching back to Creative or Survival Mode.
+- Added `PlayerGameModeChangeEvent` listener using `event.getNewGameMode()` to update `PlayerState` bypass flags immediately, restore Anti-ESP entities when entering bypass, clear per-world caches, and refresh visible chunks whenever effective bypass state changes.
+- Added `PlayerTeleportEvent` listener to sync destination coordinates and world height metadata into `PlayerState` before chunks at the destination are sent.
+- Expanded `refreshPlayerChunks` radius to `Math.min(12, Math.max(6, viewDistance + 2))` so edge chunks are never left stale.
+- Added `refreshAllOnlinePlayerChunks()` and triggered immediate chunk refreshes on `/bs reload`, `/bs on`, `/bs off`, `/bs testmode`, `/bs preview`, and `/bs togglereveal`.
+- Added unit test `gameModeFlagsUpdateImmediately()` (`26/26` unit tests passing).
+
 ## 1.0.3 — Anti-ESP Wall-Padding Fix, Lock-Free ChunkIndex & Badge Redesign
 - Fixed critical Anti-ESP wall-padding leak where entities hugging the far side of a 1-block wall could leak visibility when hitbox padding landed inside the wall voxel.
 - Replaced `synchronized (BitSet)` in `ChunkIndex` with a lock-free `AtomicLongArray` bitset using CAS for zero-contention concurrent raycasting.

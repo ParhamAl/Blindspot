@@ -135,6 +135,11 @@ public final class PlayerState {
         this.isOp = isOp;
     }
 
+    public void setGameModeFlags(boolean inCreative, boolean inSpectator) {
+        this.inCreative = inCreative;
+        this.inSpectator = inSpectator;
+    }
+
     public void updateWorldMetadata(org.bukkit.World.Environment env, int minY, int maxY) {
         this.worldEnvironment = env != null ? env : org.bukkit.World.Environment.NORMAL;
         this.worldMinY = minY;

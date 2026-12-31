@@ -58,6 +58,7 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
             }
             long ms = plugin.reloadAll();
             if (ms >= 0) {
+                plugin.refreshAllOnlinePlayerChunks();
                 plugin.getMessages().send(sender, "reloaded", "%ms%", String.valueOf(ms));
             } else {
                 plugin.getMessages().send(sender, "reload-failed", "%error%", "See console log");
@@ -167,6 +168,8 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
             if (state == null) return true;
             boolean next = !state.isTestMode();
             state.setTestMode(next);
+            state.clearWorldCaches();
+            plugin.refreshPlayerChunks(p);
             plugin.getMessages().send(sender, next ? "testmode-on" : "testmode-off");
             return true;
         }
@@ -181,6 +184,8 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
             if (state == null) return true;
             boolean next = !state.isPreviewMode();
             state.setPreviewMode(next);
+            state.clearWorldCaches();
+            plugin.refreshPlayerChunks(p);
             plugin.getMessages().send(sender, next ? "preview-on" : "preview-off");
             return true;
         }
@@ -203,6 +208,8 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
             PlayerState state = plugin.getPlayerState(p.getUniqueId());
             if (state == null) return true;
             boolean next = state.toggleCategoryReveal(cat);
+            state.clearWorldCaches();
+            plugin.refreshPlayerChunks(p);
             plugin.getMessages().send(sender, "reveal-toggled", "%category%", cat.name(), "%state%", next ? "ON" : "OFF");
             return true;
         }
