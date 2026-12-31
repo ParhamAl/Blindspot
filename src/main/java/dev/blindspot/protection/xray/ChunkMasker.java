@@ -2,6 +2,7 @@ package dev.blindspot.protection.xray;
 
 import com.github.retrooper.packetevents.protocol.world.chunk.BaseChunk;
 import com.github.retrooper.packetevents.protocol.world.chunk.Column;
+import com.github.retrooper.packetevents.protocol.world.chunk.TileEntity;
 import dev.blindspot.compat.BlockStateCache;
 import dev.blindspot.config.BlindspotConfig;
 import dev.blindspot.core.model.PlayerState;
@@ -172,6 +173,40 @@ public final class ChunkMasker {
 
         long epoch = index.bumpEpoch();
         state.markChunkSent(chunkX, chunkZ, epoch);
+
+        // Strip embedded TileEntities (chests, shulkers, spawners, barrels, furnaces) for masked blocks
+        // so ChestESP/SpawnerESP mods cannot read them out of the CHUNK_DATA NBT payload!
+        if (hideXray && column.getTileEntities() != null && column.getTileEntities().length > 0) {
+            TileEntity[] original = column.getTileEntities();
+            java.util.List<TileEntity> kept = new java.util.ArrayList<TileEntity>(original.length);
+            boolean stripped = false;
+            for (TileEntity te : original) {
+                if (te == null) continue;
+                // TileEntity X/Z can be chunk-local (0..15) or world coordinates depending on PE version.
+                // (worldBase + (coord & 15)) resolves identically to the exact world coordinate in both cases!
+                int teWorldX = worldBaseX + (te.getX() & 15);
+                int teWorldZ = worldBaseZ + (te.getZ() & 15);
+                long packed = dev.blindspot.core.model.BlockPos.pack(teWorldX, te.getY(), teWorldZ);
+                if (index.isProtected(packed) && !state.isRevealed(packed)) {
+                    stripped = true;
+                    continue;
+                }
+                kept.add(te);
+            }
+            if (stripped) {
+                // Keep column tile entities consistent via array copy when PacketEvents exposes mutable array
+                if (kept.size() < original.length) {
+                    TileEntity[] filtered = kept.toArray(new TileEntity[0]);
+                    try {
+                        java.lang.reflect.Field f = Column.class.getDeclaredField("tileEntities");
+                        f.setAccessible(true);
+                        f.set(column, filtered);
+                        modified = true;
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        }
         return modified;
     }
 

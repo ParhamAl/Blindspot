@@ -8,11 +8,11 @@ enabled: true
 # Below this Y level, chunks are sent as solid fill except around the player's
 # server-side position. Detached freecam cameras only see solid rock.
 hide-level:
-  default: 16
+  default: 52
   # Per-world overrides (supports world names)
   worlds:
-    world: 16
-    world_nether: 0
+    world: 52
+    world_nether: 120
     world_the_end: -64
 
 # Strict cave mode reveals only caves reachable from the player's real body.

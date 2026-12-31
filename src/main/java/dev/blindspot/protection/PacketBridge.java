@@ -9,6 +9,7 @@ import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerDigging;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPluginMessage;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockEntityData;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChunkData;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCollectItem;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityEquipment;
@@ -51,7 +52,34 @@ public final class PacketBridge extends PacketListenerAbstract {
         if (!(playerObj instanceof Player)) return;
         Player player = (Player) playerObj;
         PlayerState state = plugin.getPlayerState(player.getUniqueId());
-        if (state == null || state.getWorldId() == null) return;
+        if (state == null) {
+            // CRITICAL: Paper/Folia sends initial spawn CHUNK_DATA BEFORE PlayerJoinEvent fires!
+            // Create state immediately so the very first spawn chunks are NEVER sent unmasked.
+            state = plugin.createOrGetPlayerState(player);
+        }
+        if (state.getWorldId() == null) {
+            try {
+                World w = player.getWorld();
+                if (w != null) {
+                    org.bukkit.Location loc = player.getLocation();
+                    state.updateSnapshot(
+                            w.getUID(), w.getName(),
+                            loc.getX(), loc.getY(), loc.getZ(), loc.getY() + 1.62,
+                            loc.getYaw(), loc.getPitch(),
+                            0, 0, 0, false, false, false, false, false,
+                            false, false, player.isOp()
+                    );
+                    state.updateWorldMetadata(
+                            w.getEnvironment(),
+                            dev.blindspot.compat.WorldHeightCompat.getMinHeight(w),
+                            dev.blindspot.compat.WorldHeightCompat.getMaxHeight(w)
+                    );
+                }
+            } catch (Throwable ignored) {
+                return;
+            }
+        }
+        if (state.getWorldId() == null) return;
 
         String worldName = state.getWorldName();
         if (!config.isWorldEnabled(worldName)) return;
@@ -92,6 +120,21 @@ public final class PacketBridge extends PacketListenerAbstract {
                 if (config.isProtectKeepAlive()) {
                     plugin.getTpsGovernor().releaseChunkTask();
                 }
+            }
+            return;
+        }
+
+        // 1b. Block Entity Data leak guard (prevents ChestESP/SpawnerESP from reading hidden NBT!)
+        if (type == PacketType.Play.Server.BLOCK_ENTITY_DATA && !bypassXray) {
+            try {
+                WrapperPlayServerBlockEntityData be = new WrapperPlayServerBlockEntityData(event);
+                Vector3i pos = be.getPosition();
+                long packed = dev.blindspot.core.model.BlockPos.pack(pos.getX(), pos.getY(), pos.getZ());
+                if (plugin.getChunkIndexManager().isProtected(state.getWorldId(), pos.getX(), pos.getY(), pos.getZ())
+                        && !state.isRevealed(packed)) {
+                    event.setCancelled(true);
+                }
+            } catch (Throwable ignored) {
             }
             return;
         }

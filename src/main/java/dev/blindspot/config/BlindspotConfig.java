@@ -287,7 +287,7 @@ public final class BlindspotConfig {
 
         // anti-freecam.yml
         this.antiFreecamEnabled = freecam.getBoolean("enabled", true);
-        this.defaultHideLevel = freecam.getInt("hide-level.default", 16);
+        this.defaultHideLevel = freecam.getInt("hide-level.default", 52);
         Map<String, Integer> levels = new HashMap<String, Integer>();
         ConfigurationSection wSection = freecam.getConfigurationSection("hide-level.worlds");
         if (wSection != null) {
