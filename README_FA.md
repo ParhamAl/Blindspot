@@ -22,8 +22,8 @@
 
 [![English](https://img.shields.io/badge/Lang-English-1f6feb?style=flat-square)](README.md)
 [![Persian](https://img.shields.io/badge/%D8%B2%D8%A8%D8%A7%D9%86-%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-238636?style=flat-square)](README_FA.md)
-[![Download v1.0.0](https://img.shields.io/badge/Download-v1.0.0%20JAR-8957e5?style=flat-square&logo=github)](https://github.com/ParhamAl/Blindspot/releases/latest)
-[![Changelog](https://img.shields.io/badge/Changelog-v1.0.0-0ea5e9?style=flat-square)](CHANGELOG.md)
+[![Download v1.0.1](https://img.shields.io/badge/Download-v1.0.1%20JAR-8957e5?style=flat-square&logo=github)](https://github.com/ParhamAl/Blindspot/releases/latest)
+[![Changelog](https://img.shields.io/badge/Changelog-v1.0.1-0ea5e9?style=flat-square)](CHANGELOG.md)
 [![Report Bug](https://img.shields.io/badge/Report-Bug-da3633?style=flat-square)](https://github.com/ParhamAl/Blindspot/issues/new?template=bug_report.md)
 [![Request Feature](https://img.shields.io/badge/Request-Feature-d29922?style=flat-square)](https://github.com/ParhamAl/Blindspot/issues/new?template=feature_request.md)
 
