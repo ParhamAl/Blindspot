@@ -1,0 +1,217 @@
+package dev.blindspot.protection.xray;
+
+import com.github.retrooper.packetevents.protocol.world.chunk.BaseChunk;
+import com.github.retrooper.packetevents.protocol.world.chunk.Column;
+import dev.blindspot.compat.BlockStateCache;
+import dev.blindspot.config.BlindspotConfig;
+import dev.blindspot.core.model.PlayerState;
+import dev.blindspot.core.model.RevealCategory;
+import dev.blindspot.core.world.ChunkIndex;
+import dev.blindspot.core.world.ChunkIndexManager;
+import org.bukkit.World;
+
+import java.util.UUID;
+
+/**
+ * Rewrites outgoing chunk sections so sealed ores, storage, spawners, redstone,
+ * workstations, underground caves below hide-level, and distant skybases are hidden.
+ *
+ * Designed around lessons from real production issues:
+ *   - Uses dynamic BlockStateCache (no fixed-array overflow on newer MC versions)
+ *   - Uses dynamic world minY/maxY (works on 1.16 [0..256] and 1.17+ [-64..320])
+ *   - Never hides blocks for already-bypassed players or active reveal overrides
+ *   - Records clean ChunkIndex snapshot so XrayRevealEngine & DigValidator stay in sync
+ */
+public final class ChunkMasker {
+
+    private final BlockStateCache stateCache;
+    private final ChunkIndexManager indexManager;
+
+    public ChunkMasker(BlockStateCache stateCache, ChunkIndexManager indexManager) {
+        this.stateCache = stateCache;
+        this.indexManager = indexManager;
+    }
+
+    /**
+     * Masks a PacketEvents chunk column in place and refreshes the corresponding ChunkIndex.
+     *
+     * @return true if the chunk was modified
+     */
+    public boolean maskColumn(Column column,
+                              UUID worldId,
+                              String worldName,
+                              World.Environment env,
+                              int minY,
+                              int maxY,
+                              PlayerState state,
+                              BlindspotConfig config,
+                              boolean bypassXray,
+                              boolean bypassFreecam) {
+        if (column == null || column.getChunks() == null) return false;
+
+        int chunkX = column.getX();
+        int chunkZ = column.getZ();
+        BaseChunk[] sections = column.getChunks();
+
+        ChunkIndex index = indexManager.getOrCreate(worldId, chunkX, chunkZ, minY, maxY);
+        index.clearDynamicData();
+
+        int defaultFill = resolveDefaultFill(env, config);
+        int deepslateFill = env == World.Environment.NORMAL ? stateCache.getDeepslateStateId() : defaultFill;
+        int airId = stateCache.getAirStateId();
+
+        boolean hideXray = config.isAntiXrayEnabled() && !bypassXray
+                && (!state.isBedrock() || config.isBedrockAntiXray())
+                && !state.isCategoryRevealed(RevealCategory.ALL);
+        boolean hideFreecam = config.isAntiFreecamEnabled() && !bypassFreecam
+                && (!state.isBedrock() || config.isBedrockAntiFreecam())
+                && !state.isCategoryRevealed(RevealCategory.FREECAM)
+                && !state.isCategoryRevealed(RevealCategory.ALL);
+        boolean hideLava = config.isLavaHiddenInWorld(worldName) && !bypassXray;
+
+        int hideLevel = config.getHideLevelForWorld(worldName);
+        int worldBaseX = chunkX << 4;
+        int worldBaseZ = chunkZ << 4;
+
+        // Check distant skybase rule
+        double distSqToPlayer = chunkDistanceSq(chunkX, chunkZ, state.getX(), state.getZ());
+        boolean hideSkybase = hideXray && config.isSkybaseEnabled()
+                && distSqToPlayer >= (double) config.getSkybaseMinDistance() * config.getSkybaseMinDistance();
+
+        boolean modified = false;
+
+        for (int sIdx = 0; sIdx < sections.length; sIdx++) {
+            BaseChunk section = sections[sIdx];
+            if (section == null) continue;
+
+            int sectionBaseY = minY + (sIdx << 4);
+            for (int ly = 0; ly < 16; ly++) {
+                int worldY = sectionBaseY + ly;
+                if (worldY < minY || worldY >= maxY) continue;
+
+                boolean belowHideLevel = hideFreecam && worldY < hideLevel;
+                boolean skybaseLayer = hideSkybase && worldY >= config.getSkybaseMinY();
+                int envFill = (env == World.Environment.NORMAL && worldY < 0) ? deepslateFill : defaultFill;
+
+                for (int lz = 0; lz < 16; lz++) {
+                    int worldZ = worldBaseZ + lz;
+                    for (int lx = 0; lx < 16; lx++) {
+                        int worldX = worldBaseX + lx;
+                        int stateId = section.getBlockId(lx, ly, lz);
+                        if (stateId == airId || stateCache.isAir(stateId)) {
+                            if (belowHideLevel) {
+                                // Only fill deep air if far from player's real server position,
+                                // and remember real state so caves reopen cleanly when player descends!
+                                double d2 = distSq(worldX + 0.5, worldY + 0.5, worldZ + 0.5,
+                                        state.getX(), state.getEyeY(), state.getZ());
+                                int keepR = config.isStrictCaveEnabled() ? config.getStrictCaveRadius() : 10;
+                                if (d2 > keepR * keepR) {
+                                    index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
+                                    section.set(lx, ly, lz, envFill);
+                                    modified = true;
+                                }
+                            }
+                            continue;
+                        }
+
+                        byte flags = stateCache.getFlags(stateId);
+                        boolean occluder = (flags & BlockStateCache.FLAG_OCCLUDER) != 0;
+                        if (occluder) {
+                            index.setOccluder(lx, worldY, lz, true);
+                        }
+
+                        if (skybaseLayer) {
+                            section.set(lx, ly, lz, airId);
+                            modified = true;
+                            continue;
+                        }
+
+                        if ((flags & BlockStateCache.FLAG_LAVA) != 0) {
+                            index.setLava(worldX, worldY, worldZ, stateId, true);
+                            if (hideLava && !state.isEyesInLava()) {
+                                index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
+                                section.set(lx, ly, lz, envFill);
+                                modified = true;
+                            }
+                            continue;
+                        }
+
+                        if ((flags & BlockStateCache.FLAG_PROTECTED) != 0) {
+                            boolean sticky = (flags & BlockStateCache.FLAG_STICKY) != 0;
+                            boolean ore = (flags & BlockStateCache.FLAG_ORE) != 0;
+                            int disguise = config.isFakeMatchNeighbors()
+                                    ? findNeighborDisguise(section, lx, ly, lz, envFill)
+                                    : envFill;
+                            index.putProtected(worldX, worldY, worldZ, stateId, sticky, ore, disguise);
+
+                            if (!hideXray) continue;
+
+                            RevealCategory cat = stateCache.getCategory(stateId);
+                            if (cat != null && state.isCategoryRevealed(cat)) {
+                                continue;
+                            }
+
+                            section.set(lx, ly, lz, disguise);
+                            modified = true;
+                        } else if (belowHideLevel && !occluder) {
+                            // Keep non-occluders (e.g. torches, rails, stairs) hidden below hide-level
+                            // unless near the player's server-side position; record real state for clean reopening.
+                            double d2 = distSq(worldX + 0.5, worldY + 0.5, worldZ + 0.5,
+                                    state.getX(), state.getEyeY(), state.getZ());
+                            int keepR = config.isStrictCaveEnabled() ? config.getStrictCaveRadius() : 10;
+                            if (d2 > keepR * keepR) {
+                                index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
+                                section.set(lx, ly, lz, envFill);
+                                modified = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        long epoch = index.bumpEpoch();
+        state.markChunkSent(chunkX, chunkZ, epoch);
+        return modified;
+    }
+
+    private int resolveDefaultFill(World.Environment env, BlindspotConfig config) {
+        if (env == World.Environment.NETHER) {
+            return stateCache.getNetherrackStateId();
+        }
+        if (env == World.Environment.THE_END) {
+            return stateCache.getEndStoneStateId();
+        }
+        return stateCache.getStoneStateId();
+    }
+
+    private int findNeighborDisguise(BaseChunk section, int lx, int ly, int lz, int fallback) {
+        int[][] offsets = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (int[] off : offsets) {
+            int nx = lx + off[0];
+            int ny = ly + off[1];
+            int nz = lz + off[2];
+            if (nx < 0 || nx >= 16 || ny < 0 || ny >= 16 || nz < 0 || nz >= 16) continue;
+            int nState = section.getBlockId(nx, ny, nz);
+            if (stateCache.isNaturalRock(nState)) {
+                return nState;
+            }
+        }
+        return fallback;
+    }
+
+    private static double chunkDistanceSq(int chunkX, int chunkZ, double px, double pz) {
+        double cx = (chunkX << 4) + 8.0;
+        double cz = (chunkZ << 4) + 8.0;
+        double dx = cx - px;
+        double dz = cz - pz;
+        return dx * dx + dz * dz;
+    }
+
+    private static double distSq(double x1, double y1, double z1, double x2, double y2, double z2) {
+        double dx = x1 - x2;
+        double dy = y1 - y2;
+        double dz = z1 - z2;
+        return dx * dx + dy * dy + dz * dz;
+    }
+}

@@ -1,0 +1,81 @@
+name: Blindspot
+version: '${version}'
+main: dev.blindspot.BlindspotPlugin
+api-version: '1.16'
+folia-supported: true
+load: STARTUP
+authors:
+  - Blindspot Contributors
+description: Open-source packet-level Anti-Xray, Anti-ESP & Anti-Freecam for Bukkit, Spigot, Paper, Purpur, Leaf & Folia (1.16 - 1.21+).
+softdepend:
+  - PlaceholderAPI
+  - floodgate
+  - Geyser-Spigot
+  - WorldEdit
+  - FastAsyncWorldEdit
+  - ItemsAdder
+  - Oraxen
+  - Nexo
+  - CraftEngine
+  - ProtocolLib
+  - ViaVersion
+  - LuckPerms
+  - Vault
+commands:
+  blindspot:
+    description: Main Blindspot administration command
+    usage: /blindspot <help|reload|on|off|togglereveal|debug|stats|menu|bypass|violations|score|clear|alerts|preview|why|testmode|detections|bases|panel>
+    aliases: [bs, antixray]
+permissions:
+  blindspot.admin:
+    description: Full administrative access to Blindspot
+    default: op
+    children:
+      blindspot.command: true
+      blindspot.alerts: true
+      blindspot.violations: true
+      blindspot.violations.clear: true
+      blindspot.reload: true
+      blindspot.panel: true
+      blindspot.preview: true
+  blindspot.command:
+    description: Access to /blindspot command
+    default: op
+  blindspot.reload:
+    description: Reload Blindspot configuration
+    default: op
+  blindspot.alerts:
+    description: Receive staff X-ray / Freecam / ESP alerts
+    default: op
+  blindspot.violations:
+    description: View stored player violations
+    default: op
+  blindspot.violations.clear:
+    description: Clear stored player violations
+    default: op
+  blindspot.preview:
+    description: Use /blindspot preview to inspect cheater view
+    default: op
+  blindspot.panel:
+    description: View/manage the built-in web panel token
+    default: op
+  blindspot.bypass:
+    description: Bypass all Blindspot protections (disabled for OPs by default unless op-bypass is true)
+    default: false
+    children:
+      blindspot.bypass.antixray: true
+      blindspot.bypass.antifreecam: true
+      blindspot.bypass.antiesp: true
+      blindspot.bypass.detections: true
+  blindspot.bypass.antixray:
+    description: Bypass Anti-Xray hiding
+    default: false
+  blindspot.bypass.antifreecam:
+    description: Bypass Anti-Freecam hiding
+    default: false
+  blindspot.bypass.antiesp:
+    description: Bypass Anti-ESP entity hiding
+    default: false
+  blindspot.bypass.detections:
+    description: Exempt from cheat detection and punishments
+    default: false

@@ -1,0 +1,92 @@
+# ============================================================
+# Blindspot - Anti-Xray Configuration
+# Packet-level obfuscation with off-thread line-of-sight reveals.
+# ============================================================
+
+enabled: true
+
+# Preset mode: PERFORMANCE | BALANCED | PRECISE | CUSTOM
+#   PERFORMANCE: 200ms scan, 32 block radius
+#   BALANCED:    100ms scan, 48 block radius
+#   PRECISE:      50ms scan, 64 block radius
+mode: "BALANCED"
+
+# Used when mode is CUSTOM (or as overrides)
+scan-interval-ms: 100
+reveal-radius: 48
+
+# Alternative cheaper distance-only mode (no raycasting)
+proximity-mode:
+  enabled: false
+  shape: "SPHERE" # SPHERE or CYLINDER
+  distance: 10
+
+# Smooth honest-player mining & anti-ghost-block protections
+mining:
+  # Cast additional rays ahead of player velocity within this distance
+  lookahead-ticks: 3
+  lookahead-distance: 12
+  # Ignore light requirement within this distance (torches/night-vision friendly)
+  ignore-light-distance: 6
+  # Reveal connected blocks in the same ore vein together (flood fill capped by max-vein-size)
+  reveal-full-vein: true
+  max-vein-size: 24
+  # Keep revealed blocks visible up to this distance (blocks beyond may re-hide)
+  keep-revealed-distance: 48
+  # Sticky reveal: containers & workstations stay visible once genuinely seen in the loaded chunk
+  sticky-reveal: true
+  # Right-click reveal fallback (never reveals decoys)
+  right-click-reveal:
+    enabled: true
+    max-distance: 6.0
+    cooldown-ms: 150
+  # Validate dig packets immediately against real chunk index to prevent ghost-stone kicks
+  dig-validation:
+    enabled: true
+    auto-correct-ghost-blocks: true
+
+# Hide lava pockets in caves until close / eyes in lava
+lava:
+  enabled: false
+  eye-sight-distance: 5
+  worlds:
+    - "world"
+    - "world_nether"
+
+# Disguise block mapping (AUTO picks environment-appropriate rock)
+fake-blocks:
+  mode: "AUTO" # AUTO | FIXED
+  overworld-above-zero: "STONE"
+  overworld-below-zero: "DEEPSLATE"
+  nether: "NETHERRACK"
+  end: "END_STONE"
+  # Match neighboring natural rock (e.g. diamond inside granite -> granite)
+  match-neighbors: true
+
+# Categories hidden by default (all material names are resolved safely across 1.16 - 1.21+)
+categories:
+  ores: true
+  storage: true
+  spawners: true
+  redstone: true
+  workstations: true
+  structures: true
+
+# Additional custom blocks to hide (supports exact Bukkit Material names)
+custom-hidden-blocks: []
+
+# Structure / dungeon region protection
+structures:
+  enabled: true
+  # Keep parts open to sky/water visible up to this many blocks from an opening
+  opening-margin: 12
+  persist-dungeons: true
+
+# Skybase hiding: beyond distance, blocks above min-y are sent as air
+skybase:
+  enabled: true
+  min-distance: 64
+  min-y: 256
+
+# Optional warning if Paper/Spigot built-in anti-xray is still enabled
+warn-native-anti-xray: true

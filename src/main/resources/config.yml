@@ -1,0 +1,73 @@
+# ============================================================
+# Blindspot - General Configuration
+# Open-source, offline-first, zero DRM, zero telemetry.
+# Supports Bukkit, Spigot, Paper, Purpur, Leaf & Folia (1.16 - 1.21+).
+# ============================================================
+
+# Language file inside plugins/Blindspot/messages/<lang>.yml
+# Built-in: en, fa (Persian)
+language: "en"
+
+# Master toggle (can also be toggled live with /blindspot on|off)
+enabled: true
+
+# Explicit debug logging (off by default to avoid console spam)
+debug: false
+
+# World matching rules.
+# Supports:
+#   - Exact names: "world", "world_nether", "world_the_end"
+#   - Wildcards:   "survival_*"
+#   - Regex:       "regex:^smp_[0-9]+$"
+#   - Exclusions:  "!lobby"
+enabled-worlds:
+  - "world"
+  - "world_nether"
+  - "world_the_end"
+  - "!lobby"
+  - "!hub"
+
+# Bypass behavior.
+# NOTE: op-bypass defaults to FALSE so server owners testing with OP accounts
+# accurately see protection working instead of thinking the plugin is broken.
+bypass:
+  op-bypass: false
+  creative-bypass: false
+  spectator-bypass: true
+
+# Dedicated worker pools (keeps both the main/region thread and Netty threads free).
+performance:
+  # 0 = auto (half of available CPU cores, clamped to 2..8)
+  raycast-threads: 0
+  chunk-mask-threads: 0
+  # TPS Governor dynamically stretches scan intervals under load.
+  # It NEVER reveals hidden blocks or entities to compensate for lag.
+  tps-governor:
+    enabled: true
+    threshold: 18.0
+    max-stretch-multiplier: 4.0
+    # Defer non-critical background chunk masking when overloaded so keep-alives stay responsive
+    protect-keepalive: true
+    max-pending-chunk-tasks: 128
+
+# Bedrock (Geyser/Floodgate) per-protection switches
+bedrock:
+  skip-impossible-action-checks: true
+  skip-shader-blackout: true
+  enable-anti-xray: true
+  enable-anti-esp: true
+  enable-anti-freecam: true
+
+# Optional built-in lightweight web panel (OFF by default, token-authenticated)
+web-panel:
+  enabled: false
+  bind-address: "127.0.0.1"
+  port: 8765
+  # Leave empty to auto-generate a random 32-char token on startup
+  auth-token: ""
+  read-only: true
+
+# Update notification is strictly passive and OFF by default (never auto-updates jars)
+updates:
+  check-enabled: false
+  auto-update: false

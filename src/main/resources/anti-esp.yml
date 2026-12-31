@@ -1,0 +1,80 @@
+# ============================================================
+# Blindspot - Anti-ESP & Leak Protection Configuration
+# Removes out-of-line-of-sight entities & blocks side-channel leaks.
+# ============================================================
+
+enabled: true
+
+# Worker-thread entity scan interval in ticks (2 ticks = 100ms)
+scan-interval-ticks: 2
+
+# Staggered distance tiers (blocks)
+tiers:
+  close-distance: 12        # scanned every cycle
+  mid-distance: 32          # scanned every 2nd cycle
+  max-distance: 128         # scanned every 4th cycle
+
+# Multi-ray visibility checks
+raycast:
+  hitbox-padding: 0.5
+  check-f5-camera: true
+  min-visible-ms: 1000
+  hide-after-missed-scans: 2
+  # Keep engaged players visible during PvP (never flicker invisible mid-fight)
+  combat-grace-seconds: 60
+  # Filter entities before spawn packets are sent (prevents spawn-flash ESP)
+  filter-spawn-packets: true
+  max-spawn-checks-per-50ms: 48
+
+# Which entity groups are hidden behind solid walls
+entities:
+  players: true
+  mobs: true
+  storage-carts: true
+  boats: false
+  minecarts: false
+  item-frames: false
+  paintings: false
+  dropped-items: true
+  xp-orbs: true
+  projectiles: false
+
+# Exceptions & potion effects
+exceptions:
+  # Keep glowing entities visible behind walls (respects Minecraft's intended mechanic)
+  glowing: true
+  # Always respect vanish plugins & player.canSee()
+  respect-vanish: true
+  blindness-sight-distance: 6.0
+  darkness-sight-distance: 18.0
+
+# Side-channel leak guards
+leaks:
+  # Replace hashed seed sent to client with a fake deterministic value (SeedVeil)
+  # Automatically skipped on protocol versions that removed hashed seed.
+  seed-veil:
+    enabled: true
+    salt: "change-me-to-a-random-string"
+  # Offset /locate responses by 256..768 blocks deterministically
+  locate-spoof:
+    enabled: true
+    min-offset: 256
+    max-offset: 768
+  # Send plugin-message flags to disable cave mode & entity radar in supported minimaps
+  minimap-guard:
+    enabled: true
+    xaeros: true
+    voxelmap: true
+    journeymap: true
+  # Hide exact health & distant player gear
+  hide-health: true
+  hide-distant-equipment:
+    enabled: true
+    distance: 48
+  # Block sounds, particles, chest animations, pistons, explosions & pickups behind walls
+  suppress-hidden-sounds: true
+  suppress-hidden-particles: true
+  suppress-hidden-explosions: true
+  suppress-hidden-pickups: true
+  # Hide locator bar waypoints for hidden players (1.21.6+)
+  hide-locator-bar: true

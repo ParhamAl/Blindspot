@@ -1,0 +1,47 @@
+# ============================================================
+# Blindspot - Anti-Freecam Configuration
+# Hides underground terrain below hide-level + optional shader blackout.
+# ============================================================
+
+enabled: true
+
+# Below this Y level, chunks are sent as solid fill except around the player's
+# server-side position. Detached freecam cameras only see solid rock.
+hide-level:
+  default: 16
+  # Per-world overrides (supports world names)
+  worlds:
+    world: 16
+    world_nether: 0
+    world_the_end: -64
+
+# Strict cave mode reveals only caves reachable from the player's real body.
+# strict-close-delay-ms prevents thousands of block flips when jumping/moving fast.
+strict-cave:
+  enabled: true
+  shell-radius: 14
+  strict-close-delay-ms: 10000
+  # Keep swimming, crawling, and gliding players from seeing blank walls
+  include-body-center-and-feet: true
+  # Non-full cubes (trapdoors, slabs, stairs, fences, doors, water, glass) never seal caves
+  ignore-non-full-occluders: true
+
+# Optional Shader Blackout resource pack (turns screen black when camera detaches).
+# Note: Embedded HTTP server is OFF by default so it never conflicts with existing packs.
+shader-blackout:
+  enabled: false
+  warning-text: "Freecam is disabled on this server"
+  # Generate clean pack zip at plugins/Blindspot/resourcepack/blindspot-blackout.zip
+  generate-pack-zip: true
+  http-server:
+    enabled: false
+    bind-address: "0.0.0.0"
+    port: 8766
+    public-url: ""
+    send-on-join: false
+    required: false
+
+# Note: Server-side camera-return packets cannot stop pure client-side freecam
+# mods (e.g. Meteor, Wurst, LiquidBounce). Always rely on hide-level + strict-cave.
+camera-return:
+  enabled: false

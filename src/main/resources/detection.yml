@@ -1,0 +1,86 @@
+# ============================================================
+# Blindspot - Decoys, Detection & Alerts Configuration
+# ============================================================
+
+enabled: true
+
+# Sealed decoy ores & chests (only reachable by X-raying / digging blindly)
+decoys:
+  enabled: true
+  ores-per-chunk: 2
+  chests-chance: 0.08
+  min-y: -50
+  max-y: 48
+  worlds:
+    - "world"
+  # Custom fake base templates directory: plugins/Blindspot/bases/ (.schem/.litematic/.nbt)
+  fake-bases-enabled: false
+
+# Weighted suspicion scoring
+scoring:
+  weights:
+    decoy-ore: 30
+    decoy-chest: 40
+    near-decoy: 5
+    near-decoy-cooldown-seconds: 10
+    hidden-ore-approach: 15
+    ore-ratio: 8
+    ore-rate: 20
+    client-brand: 60
+  thresholds:
+    low: 30
+    medium: 60
+    high: 100
+  # Rolling statistical baseline
+  stats:
+    window-size: 300
+    min-samples: 120
+    z-score-threshold: 3.5
+  # Rate alerts over a 5-minute rolling window
+  rate-alerts:
+    window-seconds: 300
+    diamond: 16
+    ancient-debris: 8
+    emerald: 10
+  max-violations-per-player: 100
+
+# Client brand checks (Note: brands can be spoofed; use with caution)
+client-brand:
+  enabled: true
+  action: "ALERT" # ALERT | KICK
+  blacklist:
+    - "meteor"
+    - "wurst"
+    - "liquidbounce"
+    - "aristois"
+    - "impact"
+    - "baritone"
+    - "inertia"
+    - "bleachhack"
+    - "future"
+    - "rusherhack"
+    - "sigma"
+    - "xray"
+    - "orevision"
+    - "tweakeroo"
+
+# Sanity packet checks (skips Bedrock & ViaVersion mismatches)
+impossible-actions:
+  enabled: true
+  max-reach-interact: 6.5
+  check-dig-without-los: true
+
+# Automated punishments are OFF by default (always verify alerts first)
+punishments:
+  enabled: false
+  stages:
+    - threshold: 100
+      commands:
+        - "kick %player% Suspicious mining behavior detected (Blindspot)."
+
+# Async Discord webhook sender (batches up to 10 embeds, rate-limit aware)
+discord:
+  enabled: false
+  webhook-url: ""
+  username: "Blindspot"
+  min-level: "MEDIUM" # LOW | MEDIUM | HIGH
