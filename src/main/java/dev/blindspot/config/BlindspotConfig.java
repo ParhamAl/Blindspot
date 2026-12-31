@@ -95,6 +95,10 @@ public final class BlindspotConfig {
     private final Map<String, Integer> worldHideLevels;
     private final boolean strictCaveEnabled;
     private final int strictCaveRadius;
+    private final int strictCaveViewRadius;
+    private final int strictCaveBendAllowance;
+    private final int strictCaveMaxVisited;
+    private final int strictCaveMaxPacketsPerScan;
     private final long strictCloseDelayMs;
     private final boolean includeBodyCenterAndFeet;
     private final boolean ignoreNonFullOccluders;
@@ -297,7 +301,11 @@ public final class BlindspotConfig {
         }
         this.worldHideLevels = Collections.unmodifiableMap(levels);
         this.strictCaveEnabled = freecam.getBoolean("strict-cave.enabled", true);
-        this.strictCaveRadius = clamp(freecam.getInt("strict-cave.shell-radius", 14), 4, 32);
+        this.strictCaveRadius = clamp(freecam.getInt("strict-cave.shell-radius", 16), 4, 32);
+        this.strictCaveViewRadius = clamp(freecam.getInt("strict-cave.view-radius", 44), 16, 48);
+        this.strictCaveBendAllowance = clamp(freecam.getInt("strict-cave.bend-allowance", 2), 0, 4);
+        this.strictCaveMaxVisited = clamp(freecam.getInt("strict-cave.max-visited-voxels", 40000), 4096, 131072);
+        this.strictCaveMaxPacketsPerScan = clamp(freecam.getInt("strict-cave.max-packets-per-scan", 4096), 256, 16384);
         this.strictCloseDelayMs = clampLong(freecam.getLong("strict-cave.strict-close-delay-ms", 10000L), 500L, 60000L);
         this.includeBodyCenterAndFeet = freecam.getBoolean("strict-cave.include-body-center-and-feet", true);
         this.ignoreNonFullOccluders = freecam.getBoolean("strict-cave.ignore-non-full-occluders", true);
@@ -630,6 +638,10 @@ public final class BlindspotConfig {
     public int getDefaultHideLevel() { return defaultHideLevel; }
     public boolean isStrictCaveEnabled() { return strictCaveEnabled; }
     public int getStrictCaveRadius() { return strictCaveRadius; }
+    public int getStrictCaveViewRadius() { return strictCaveViewRadius; }
+    public int getStrictCaveBendAllowance() { return strictCaveBendAllowance; }
+    public int getStrictCaveMaxVisited() { return strictCaveMaxVisited; }
+    public int getStrictCaveMaxPacketsPerScan() { return strictCaveMaxPacketsPerScan; }
     public long getStrictCloseDelayMs() { return strictCloseDelayMs; }
     public boolean isIncludeBodyCenterAndFeet() { return includeBodyCenterAndFeet; }
     public boolean isIgnoreNonFullOccluders() { return ignoreNonFullOccluders; }

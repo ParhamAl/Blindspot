@@ -182,7 +182,15 @@ public final class BukkitProtectionListener implements Listener {
         if (idx != null) {
             idx.setOccluder(x & 15, y, z & 15, false);
             idx.removeProtected(x, y, z);
+            idx.removeFreecamMasked(x, y, z);
             idx.bumpEpoch();
+        }
+
+        if (y < config.getHideLevelForWorld(block.getWorld().getName()) + 4) {
+            PlayerState st = plugin.getPlayerState(player.getUniqueId());
+            if (st != null) {
+                plugin.requestImmediateRevealScan(player, st);
+            }
         }
 
         PlayerState state = plugin.getPlayerState(player.getUniqueId());
@@ -236,6 +244,7 @@ public final class BukkitProtectionListener implements Listener {
             MaterialRegistry reg = plugin.getMaterialRegistry();
             boolean solid = reg.isOccluder(mat);
             idx.setOccluder(block.getX() & 15, block.getY(), block.getZ() & 15, solid);
+            idx.removeFreecamMasked(block.getX(), block.getY(), block.getZ());
 
             // Immediately index newly placed protected blocks (chests, shulkers, spawners, etc.)
             // and mark them revealed for the placing player to prevent ghosting.
@@ -364,6 +373,7 @@ public final class BukkitProtectionListener implements Listener {
             if (idx != null) {
                 idx.setOccluder(b.getX() & 15, b.getY(), b.getZ() & 15, false);
                 idx.removeProtected(b.getX(), b.getY(), b.getZ());
+                idx.removeFreecamMasked(b.getX(), b.getY(), b.getZ());
                 idx.setDirty(true);
                 idx.bumpEpoch();
             }

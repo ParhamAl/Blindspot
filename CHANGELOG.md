@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.5 — Wall-Aware Seamless Cave Visibility (Zero Fake-Wall Pop-In)
+- Replaced the naive 14-block blind sphere cave reveal with a zero-allocation, wall-aware 3D BFS + Line-Of-Sight `CaveVisibilitySolver`.
+- Honest players walking inside open caves now see seamlessly up to `44` blocks ahead (`view-radius: 44`) with a `16`-block 360° connected-air corner buffer (`shell-radius: 16`) and `2`-block curve allowance (`bend-allowance: 2`) — eliminating fake stone walls popping open while walking.
+- **Stronger Security**: Sealed rooms, bases, and caves behind even a 1-block solid wall or diagonal wall corner are strictly NEVER revealed (previously, the 14-block sphere leaked everything within 14 blocks through walls on chunk send).
+- Fixed `ChunkMasker` initial chunk send to keep only the tight player body safety box unmasked, and limited lava masking to `worldY < hideLevel` so surface lava pools stay intact while underground lava opens smoothly with cave LOS.
+- Fixed `FreecamGuard` / `XrayRevealEngine` race condition where `FreecamGuard` silently dropped expired `strictOpenCaves` entries without sending re-hide packets.
+- Added burst-limited follow-up scheduling (`runAsyncLater` 50ms), immediate debounced reveal scans on nearby `CHUNK_DATA` and underground `BlockBreakEvent`, and `removeFreecamMasked` cleanup on block breaks/places/explosions.
+- Added `CaveVisibilitySolverTest` (6 unit tests covering long tunnels, 1-block walls, surface-to-cave isolation, cave entrances, winding L-corridors, and diagonal wall corners — `32/32` tests passing).
+
 ## 1.0.4 — Instant GameMode/Spectator Chunk Re-Masking & Teleport Sync
 - Fixed critical leak where chunks loaded while in Spectator Mode (with `spectator-bypass: true`) remained permanently unmasked in the client after switching back to Creative or Survival Mode.
 - Added `PlayerGameModeChangeEvent` listener using `event.getNewGameMode()` to update `PlayerState` bypass flags immediately, restore Anti-ESP entities when entering bypass, clear per-world caches, and refresh visible chunks whenever effective bypass state changes.

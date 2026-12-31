@@ -114,12 +114,9 @@ public final class ChunkMasker {
                         int stateId = section.getBlockId(lx, ly, lz);
                         if (stateId == airId || stateCache.isAir(stateId)) {
                             if (belowHideLevel) {
-                                // Only fill deep air if far from player's real server position,
-                                // and remember real state so caves reopen cleanly when player descends!
-                                double d2 = distSq(worldX + 0.5, worldY + 0.5, worldZ + 0.5,
-                                        state.getX(), state.getEyeY(), state.getZ());
-                                int keepR = config.isStrictCaveEnabled() ? config.getStrictCaveRadius() : 10;
-                                if (d2 > keepR * keepR) {
+                                // Only keep the player's tight body safety box unmasked on initial chunk send;
+                                // CaveVisibilitySolver opens all wall-reachable cave air smoothly without wall leaks!
+                                if (!isInsideBodySafetyBox(worldX, worldY, worldZ, state)) {
                                     index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
                                     section.set(lx, ly, lz, envFill);
                                     chunkMaskedFreecam++;
@@ -143,8 +140,10 @@ public final class ChunkMasker {
 
                         if ((flags & BlockStateCache.FLAG_LAVA) != 0) {
                             index.setLava(worldX, worldY, worldZ, stateId, true);
-                            if (hideLava && !state.isEyesInLava()) {
-                                index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
+                            if (hideLava && worldY < hideLevel && !state.isEyesInLava()) {
+                                if (hideFreecam) {
+                                    index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
+                                }
                                 section.set(lx, ly, lz, envFill);
                                 modified = true;
                             }
@@ -176,11 +175,8 @@ public final class ChunkMasker {
                             modified = true;
                         } else if (belowHideLevel && !occluder) {
                             // Keep non-occluders (e.g. torches, rails, stairs) hidden below hide-level
-                            // unless near the player's server-side position; record real state for clean reopening.
-                            double d2 = distSq(worldX + 0.5, worldY + 0.5, worldZ + 0.5,
-                                    state.getX(), state.getEyeY(), state.getZ());
-                            int keepR = config.isStrictCaveEnabled() ? config.getStrictCaveRadius() : 10;
-                            if (d2 > keepR * keepR) {
+                            // unless inside the tight body safety box; CaveVisibilitySolver reopens reachable ones.
+                            if (!isInsideBodySafetyBox(worldX, worldY, worldZ, state)) {
                                 index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
                                 section.set(lx, ly, lz, envFill);
                                 chunkMaskedFreecam++;
@@ -270,6 +266,13 @@ public final class ChunkMasker {
         double dx = cx - px;
         double dz = cz - pz;
         return dx * dx + dz * dz;
+    }
+
+    private static boolean isInsideBodySafetyBox(int worldX, int worldY, int worldZ, PlayerState state) {
+        return Math.abs((worldX + 0.5) - state.getX()) <= 1.0
+                && Math.abs((worldZ + 0.5) - state.getZ()) <= 1.0
+                && worldY >= ((int) Math.floor(state.getY())) - 1
+                && worldY <= ((int) Math.floor(state.getEyeY())) + 1;
     }
 
     private static double distSq(double x1, double y1, double z1, double x2, double y2, double z2) {

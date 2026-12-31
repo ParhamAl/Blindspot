@@ -15,11 +15,21 @@ hide-level:
     world_nether: 120
     world_the_end: -64
 
-# Strict cave mode reveals only caves reachable from the player's real body.
-# strict-close-delay-ms prevents thousands of block flips when jumping/moving fast.
+# Strict cave mode uses wall-aware 3D BFS + Line-Of-Sight so honest players
+# see far down open caves with ZERO fake-wall pop-in, while sealed rooms behind
+# even a 1-block solid wall stay 100% hidden.
 strict-cave:
   enabled: true
-  shell-radius: 14
+  # 360-degree connected-air near-corner buffer (strictly blocked by solid walls)
+  shell-radius: 16
+  # Forward line-of-sight view distance inside open caves (up to 48 blocks)
+  view-radius: 44
+  # Extra open-air steps around visible cave curves/overhangs (0..4)
+  bend-allowance: 2
+  # Cap BFS voxels visited per scan for bounded CPU cost
+  max-visited-voxels: 40000
+  # Cap newly opened block packets per scan (follow-up 50ms burst opens remaining shell)
+  max-packets-per-scan: 4096
   strict-close-delay-ms: 10000
   # Keep swimming, crawling, and gliding players from seeing blank walls
   include-body-center-and-feet: true

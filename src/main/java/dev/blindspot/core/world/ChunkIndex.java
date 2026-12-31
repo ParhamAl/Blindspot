@@ -170,6 +170,12 @@ public final class ChunkIndex {
         }
     }
 
+    public void removeFreecamMasked(int worldX, int worldY, int worldZ) {
+        long packed = BlockPos.pack(worldX, worldY, worldZ);
+        freecamMaskedBlocks.remove(packed);
+        disguiseOverrides.remove(packed);
+    }
+
     public Integer getFreecamRealState(long packedPos) {
         return freecamMaskedBlocks.get(packedPos);
     }

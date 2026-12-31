@@ -29,6 +29,10 @@ public final class SchedulerBridge {
         scheduler.runAsync(w -> task.run());
     }
 
+    public void runAsyncLater(Runnable task, long delayMs) {
+        scheduler.runLaterAsync(w -> task.run(), delayMs, TimeUnit.MILLISECONDS);
+    }
+
     public void runAsyncTimer(Runnable task, long initialDelayMs, long periodMs) {
         scheduler.runTimerAsync(w -> task.run(), initialDelayMs, periodMs, TimeUnit.MILLISECONDS);
     }

@@ -86,6 +86,7 @@ public final class PlayerState {
 
     // Last scan timestamps
     private final AtomicLong lastXrayScanMs = new AtomicLong(0L);
+    private final AtomicLong lastImmediateScanMs = new AtomicLong(0L);
     private final AtomicLong lastEspScanMs = new AtomicLong(0L);
     private final AtomicLong espScanCounter = new AtomicLong(0L);
 
@@ -327,6 +328,7 @@ public final class PlayerState {
     public AtomicLong getLastRightClickRevealMs() { return lastRightClickRevealMs; }
     public AtomicLong getLastNearDecoyMs() { return lastNearDecoyMs; }
     public AtomicLong getLastXrayScanMs() { return lastXrayScanMs; }
+    public AtomicLong getLastImmediateScanMs() { return lastImmediateScanMs; }
     public AtomicLong getLastEspScanMs() { return lastEspScanMs; }
     public AtomicLong getEspScanCounter() { return espScanCounter; }
 

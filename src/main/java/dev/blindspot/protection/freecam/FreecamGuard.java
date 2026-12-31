@@ -25,39 +25,9 @@ public final class FreecamGuard {
     public void updateCaveHysteresis(PlayerState state, BlindspotConfig config, long nowMs) {
         if (!config.isAntiFreecamEnabled() || !config.isStrictCaveEnabled()) {
             state.getStrictOpenCaves().clear();
-            return;
         }
-
-        double refX = state.getX();
-        double refZ = state.getZ();
-        double eyeY = state.getEyeY();
-        double bodyY = (state.getY() + eyeY) * 0.5;
-        double feetY = state.getY();
-        int radius = config.getStrictCaveRadius();
-        double radiusSq = (double) radius * radius;
-        long closeDelay = config.getStrictCloseDelayMs();
-
-        // Keep positions near the player's server-side body open; close expired ones smoothly.
-        Iterator<Map.Entry<Long, Long>> it = state.getStrictOpenCaves().entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<Long, Long> entry = it.next();
-            long packed = entry.getKey();
-            int bx = BlockPos.unpackX(packed);
-            int by = BlockPos.unpackY(packed);
-            int bz = BlockPos.unpackZ(packed);
-
-            boolean inside = distSq(bx + 0.5, by + 0.5, bz + 0.5, refX, eyeY, refZ) <= radiusSq;
-            if (!inside && config.isIncludeBodyCenterAndFeet()) {
-                inside = distSq(bx + 0.5, by + 0.5, bz + 0.5, refX, bodyY, refZ) <= radiusSq
-                        || distSq(bx + 0.5, by + 0.5, bz + 0.5, refX, feetY, refZ) <= radiusSq;
-            }
-
-            if (inside) {
-                entry.setValue(nowMs + closeDelay);
-            } else if (nowMs >= entry.getValue()) {
-                it.remove();
-            }
-        }
+        // Live entries in strictOpenCaves are opened and closed exclusively by
+        // XrayRevealEngine (with matching re-hide BlockChange packets) to avoid races.
     }
 
     public boolean isCameraBelowHideLevel(PlayerState state, BlindspotConfig config) {

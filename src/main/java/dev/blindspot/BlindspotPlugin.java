@@ -268,11 +268,12 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
                         freecamGuard.updateCaveHysteresis(state, cfg, now);
                     }
 
-                    // Anti-Xray LOS reveal scan (off-thread)
-                    if (cfg.isAntiXrayEnabled() && !isBypassedXray(state, cfg)
-                            && now - state.getLastXrayScanMs().get() >= xrayInterval) {
+                    // Anti-Xray & Wall-Aware Anti-Freecam reveal scan (off-thread)
+                    boolean runXray = cfg.isAntiXrayEnabled() && !isBypassedXray(state, cfg);
+                    boolean runFreecam = cfg.isAntiFreecamEnabled() && !isBypassedFreecam(state, cfg);
+                    if ((runXray || runFreecam) && now - state.getLastXrayScanMs().get() >= xrayInterval) {
                         state.getLastXrayScanMs().set(now);
-                        workerPool.submitRaycast(() -> revealEngine.scanPlayer(player, state, cfg));
+                        dispatchRevealScan(player, state, cfg, runXray, runFreecam);
                     }
 
                     // Anti-ESP entity snapshot on entity/region thread -> LOS check on worker thread
@@ -288,6 +289,38 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
                 });
             }
         }, 20L, 2L);
+    }
+
+    private void dispatchRevealScan(Player player, PlayerState state, BlindspotConfig cfg,
+                                    boolean runXray, boolean runFreecam) {
+        workerPool.submitRaycast(() -> {
+            boolean hasMore = revealEngine.scanPlayer(player, state, cfg, runXray, runFreecam);
+            if (hasMore && player.isOnline()) {
+                schedulerBridge.runAsyncLater(() -> {
+                    if (player.isOnline()) {
+                        dispatchRevealScan(player, state, activeConfig, false, true);
+                    }
+                }, 50L);
+            }
+        });
+    }
+
+    /**
+     * Triggers an immediate debounced reveal scan (e.g. when a nearby chunk arrives or a block breaks underground).
+     */
+    public void requestImmediateRevealScan(Player player, PlayerState state) {
+        if (player == null || state == null || !player.isOnline()) return;
+        BlindspotConfig cfg = activeConfig;
+        if (!isRuntimeEnabled() || !cfg.isEnabled() || !cfg.isWorldEnabled(state.getWorldName())) return;
+        long now = System.currentTimeMillis();
+        long prev = state.getLastImmediateScanMs().get();
+        if (now - prev < 40L || !state.getLastImmediateScanMs().compareAndSet(prev, now)) return;
+
+        boolean runXray = cfg.isAntiXrayEnabled() && !isBypassedXray(state, cfg);
+        boolean runFreecam = cfg.isAntiFreecamEnabled() && !isBypassedFreecam(state, cfg);
+        if (runXray || runFreecam) {
+            dispatchRevealScan(player, state, cfg, runXray, runFreecam);
+        }
     }
 
     private List<AntiEspEngine.EntitySnapshot> collectEntitySnapshots(Player viewer, BlindspotConfig cfg) {

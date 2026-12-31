@@ -127,6 +127,15 @@ public final class PacketBridge extends PacketListenerAbstract {
                                 + " sections=" + (wrapper.getColumn().getChunks() != null ? wrapper.getColumn().getChunks().length : -1)
                                 + " hideLevel=" + config.getHideLevelForWorld(worldName));
                     }
+                    if (!bypassFreecam && config.isAntiFreecamEnabled() && config.isStrictCaveEnabled()
+                            && state.getEyeY() < config.getHideLevelForWorld(worldName) + 16) {
+                        int pCX = ((int) Math.floor(state.getX())) >> 4;
+                        int pCZ = ((int) Math.floor(state.getZ())) >> 4;
+                        if (Math.abs(wrapper.getColumn().getX() - pCX) <= 4
+                                && Math.abs(wrapper.getColumn().getZ() - pCZ) <= 4) {
+                            plugin.requestImmediateRevealScan(player, state);
+                        }
+                    }
                 }
             } catch (Throwable ex) {
                 if (config.isDebug()) {
