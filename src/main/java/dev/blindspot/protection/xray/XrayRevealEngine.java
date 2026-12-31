@@ -206,7 +206,8 @@ public final class XrayRevealEngine {
 
         // ================= 2. Wall-Aware Anti-Freecam Cave Visibility Pass =================
         final boolean[] hasMoreCaveBlocks = {false};
-        if (runFreecam && config.isAntiFreecamEnabled() && config.isStrictCaveEnabled()) {
+        if (runFreecam && config.isAntiFreecamEnabled() && config.isStrictCaveEnabled()
+                && !(config.isSurfaceOnlyCaveMode() && state.isUndergroundCaveMode())) {
             final long closeDelay = config.getStrictCloseDelayMs();
             final int maxPackets = config.getStrictCaveMaxPacketsPerScan();
             final int[] freecamOpenPackets = {0};

@@ -12,6 +12,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -58,6 +59,7 @@ public final class BukkitProtectionListener implements Listener {
         state.setLastJoinMs(System.currentTimeMillis());
 
         BlindspotConfig config = plugin.getActiveConfig();
+        state.setUndergroundCaveMode(state.getEyeY() < config.getHideLevelForWorld(state.getWorldName()));
         if (config.isMinimapGuardEnabled() && config.isEnabled()) {
             plugin.getSchedulerBridge().runForEntity(player, () -> plugin.getLeakGuard().sendMinimapGuard(player, config));
         }
@@ -109,6 +111,8 @@ public final class BukkitProtectionListener implements Listener {
 
         GameMode next = event.getNewGameMode();
         state.setGameModeFlags(next == GameMode.CREATIVE, next == GameMode.SPECTATOR);
+        state.setLastGameModeChangeMs(System.currentTimeMillis());
+        state.setFlying(player.isFlying());
 
         boolean nowBypassed = plugin.isBypassedXray(state, config)
                 || plugin.isBypassedFreecam(state, config)
@@ -147,6 +151,9 @@ public final class BukkitProtectionListener implements Listener {
                 WorldHeightCompat.getMinHeight(w),
                 WorldHeightCompat.getMaxHeight(w)
         );
+        state.setLastTeleportMs(System.currentTimeMillis());
+        state.setUndergroundCaveMode(
+                to.getY() + player.getEyeHeight() < plugin.getActiveConfig().getHideLevelForWorld(w.getName()));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -194,41 +201,23 @@ public final class BukkitProtectionListener implements Listener {
         }
 
         PlayerState state = plugin.getPlayerState(player.getUniqueId());
-        if (state == null || plugin.isBypassedDetections(state, config)) return;
+        if (plugin.isExemptFromAlerts(state, config)) return;
 
         Material mat = block.getType();
         MaterialRegistry reg = plugin.getMaterialRegistry();
 
-        // Underground tracking (below hide level or y < 60)
+        // Underground tracking (below hide level or y < 60):
+        // Only count BURIED tracked ores so normal cave mining on exposed walls never false-flags!
         if (y < Math.max(60, config.getHideLevelForWorld(block.getWorld().getName()))) {
+            boolean buriedTrackedOre = reg.isRateTrackedOre(mat) && !hasExposedAirNeighbor(block);
             plugin.getSuspicionTracker().recordUndergroundBreak(
                     player.getUniqueId(), player.getName(), block.getWorld().getName(),
-                    x, y, z, mat.name(), reg.isRateTrackedOre(mat), config
+                    x, y, z, mat.name(), buriedTrackedOre, config
             );
         }
 
-        // Decoy hits
-        DecoyManager.DecoyType decoy = plugin.getDecoyManager().consumeDecoyAt(worldId, x, y, z);
-        if (decoy == DecoyManager.DecoyType.ORE) {
-            plugin.getSuspicionTracker().recordFlag(
-                    player.getUniqueId(), player.getName(), block.getWorld().getName(),
-                    x, y, z, "decoy-ore", "Mined sealed decoy ore", config.getWeightDecoyOre(), config
-            );
-        } else if (decoy == DecoyManager.DecoyType.CHEST) {
-            plugin.getSuspicionTracker().recordFlag(
-                    player.getUniqueId(), player.getName(), block.getWorld().getName(),
-                    x, y, z, "decoy-chest", "Broke sealed decoy chest", config.getWeightDecoyChest(), config
-            );
-        } else if (plugin.getDecoyManager().isNearDecoy(worldId, x, y, z, 2)) {
-            long now = System.currentTimeMillis();
-            if (now - state.getLastNearDecoyMs().get() >= config.getNearDecoyCooldownMs()) {
-                state.getLastNearDecoyMs().set(now);
-                plugin.getSuspicionTracker().recordFlag(
-                        player.getUniqueId(), player.getName(), block.getWorld().getName(),
-                        x, y, z, "near-decoy", "Dug adjacent to sealed decoy", config.getWeightNearDecoy(), config
-                );
-            }
-        }
+        // Consume virtual decoy metadata silently (avoid false alerts on normal stone mining)
+        plugin.getDecoyManager().consumeDecoyAt(worldId, x, y, z);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -298,16 +287,22 @@ public final class BukkitProtectionListener implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null) return;
         BlindspotConfig config = plugin.getActiveConfig();
-        if (!config.isEnabled() || !config.isRightClickReveal()) return;
+        if (!config.isEnabled()) return;
 
         Player player = event.getPlayer();
         PlayerState state = plugin.getPlayerState(player.getUniqueId());
-        if (state == null || plugin.isBypassedXray(state, config)) return;
+        if (state == null) return;
+
+        Block block = event.getClickedBlock();
+        plugin.getImpossibleActionChecks().checkFreecamInteract(
+                player, state, block, plugin.getChunkIndexManager(), config,
+                plugin.isExemptFromAlerts(state, config));
+
+        if (!config.isRightClickReveal() || plugin.isBypassedXray(state, config)) return;
 
         long now = System.currentTimeMillis();
         if (now - state.getLastRightClickRevealMs().get() < config.getRightClickCooldownMs()) return;
 
-        Block block = event.getClickedBlock();
         double dist = player.getEyeLocation().distance(block.getLocation().add(0.5, 0.5, 0.5));
         if (dist > config.getRightClickMaxDistance()) return;
 
@@ -320,16 +315,24 @@ public final class BukkitProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCombat(EntityDamageByEntityEvent event) {
         BlindspotConfig config = plugin.getActiveConfig();
-        if (!config.isEnabled() || config.getCombatGraceMs() <= 0L) return;
+        if (!config.isEnabled()) return;
 
         Entity victim = event.getEntity();
         Entity attacker = event.getDamager();
-        if (victim instanceof Player && attacker instanceof Player) {
-            PlayerState vState = plugin.getPlayerState(victim.getUniqueId());
-            PlayerState aState = plugin.getPlayerState(attacker.getUniqueId());
-            if (vState != null && aState != null) {
-                vState.markCombat(attacker.getUniqueId(), config.getCombatGraceMs());
-                aState.markCombat(victim.getUniqueId(), config.getCombatGraceMs());
+        if (attacker instanceof Player) {
+            Player att = (Player) attacker;
+            PlayerState aState = plugin.getPlayerState(att.getUniqueId());
+            if (aState != null) {
+                plugin.getImpossibleActionChecks().checkEspHiddenEntityInteract(
+                        att, aState, victim.getEntityId(), config,
+                        plugin.isExemptFromAlerts(aState, config));
+            }
+            if (config.getCombatGraceMs() > 0L && victim instanceof Player) {
+                PlayerState vState = plugin.getPlayerState(victim.getUniqueId());
+                if (vState != null && aState != null) {
+                    vState.markCombat(attacker.getUniqueId(), config.getCombatGraceMs());
+                    aState.markCombat(victim.getUniqueId(), config.getCombatGraceMs());
+                }
             }
         }
     }
@@ -364,6 +367,20 @@ public final class BukkitProtectionListener implements Listener {
                 p.sendMessage("The nearest matching structure is at [" + fx + ", ~, " + fz + "]");
             }
         }
+    }
+
+    private static final BlockFace[] ADJACENT_FACES = {
+            BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
+    };
+
+    private boolean hasExposedAirNeighbor(Block block) {
+        for (BlockFace face : ADJACENT_FACES) {
+            Material adj = block.getRelative(face).getType();
+            if (!adj.isOccluding()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void markBlocksDirty(List<Block> blocks) {

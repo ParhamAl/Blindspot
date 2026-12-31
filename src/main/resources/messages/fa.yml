@@ -17,7 +17,7 @@ testmode-off: "&aحالت تست &lغیرفعال&a شد."
 preview-on: "&bحالت پیش‌نمایش فعال شد. برای خروج دوباره &f/blindspot preview &bرا بزنید."
 preview-off: "&aحالت پیش‌نمایش غیرفعال شد."
 score-line: "&7امتیاز &f%player%&7: &e%score% &8(&f%level%&8) &7| تخلف‌ها: &f%violations%"
-alert-format: "&c[%level%] &f%player% &7چک &e%check% &7را فعال کرد &8(&7%detail%&8) &7امتیاز: &f%score%"
+alert-format: "&c[%category% | %level%] &f%player% &7-> &e%check% &8(&7%detail%&8) &7در &f%world% (%x%,%y%,%z%) &7امتیاز: &f%score%"
 why-header: "&bبررسی وضعیت محافظت برای &f%player%&b:"
 help-lines:
   - "&b&lBlindspot &7v%version% &8- &7ضد X-Ray، ESP و Freecam متن‌باز"

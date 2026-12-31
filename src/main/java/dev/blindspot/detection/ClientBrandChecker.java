@@ -73,6 +73,37 @@ public final class ClientBrandChecker {
         }
     }
 
+    /**
+     * Checks plugin-message REGISTER channels for explicit blacklisted cheat client mod IDs
+     * without flagging legitimate mods (Fabric, Sodium, Iris, Xaero, Voicechat, etc.).
+     */
+    public void handleRegisterChannels(Player player, PlayerState state, String rawPayload,
+                                       BlindspotConfig config, boolean exempt) {
+        if (player == null || state == null || rawPayload == null || exempt) return;
+        if (!config.isClientBrandEnabled()) return;
+        String[] channels = rawPayload.split("\\x00");
+        for (String ch : channels) {
+            String lower = ch.trim().toLowerCase(Locale.ROOT);
+            if (lower.isEmpty()) continue;
+            for (String term : config.getClientBrandBlacklist()) {
+                if (term.length() < 4) continue;
+                if (lower.equals(term) || lower.startsWith(term + ":") || lower.endsWith(":" + term)
+                        || lower.contains("/" + term) || lower.contains(term + "/")) {
+                    addRecent(new ClientDetection(player.getName(), "channel:" + lower, "cheat client",
+                            System.currentTimeMillis()));
+                    tracker.recordFlag(
+                            player.getUniqueId(), player.getName(),
+                            state.getWorldName() != null ? state.getWorldName() : "unknown",
+                            (int) state.getX(), (int) state.getY(), (int) state.getZ(),
+                            "client-mod", "Blacklisted channel: " + lower,
+                            config.getWeightClientBrand(), config
+                    );
+                    return;
+                }
+            }
+        }
+    }
+
     private void addRecent(ClientDetection entry) {
         recentDetections.add(0, entry);
         while (recentDetections.size() > 50) {

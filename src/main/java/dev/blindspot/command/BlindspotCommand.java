@@ -36,9 +36,14 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         this.plugin = plugin;
     }
 
+    private boolean hasPerm(CommandSender sender, String perm) {
+        return sender.isOp() || sender.hasPermission(perm) || sender.hasPermission("blindspot.admin");
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("blindspot.command") && !sender.hasPermission("blindspot.admin")) {
+        if (!(sender.isOp() || sender.hasPermission("blindspot.command")
+                || sender.hasPermission("blindspot.alerts") || sender.hasPermission("blindspot.admin"))) {
             plugin.getMessages().send(sender, "no-permission");
             return true;
         }
@@ -52,7 +57,7 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         BlindspotConfig cfg = plugin.getActiveConfig();
 
         if ("reload".equals(sub)) {
-            if (!sender.hasPermission("blindspot.reload") && !sender.hasPermission("blindspot.admin")) {
+            if (!hasPerm(sender, "blindspot.reload")) {
                 plugin.getMessages().send(sender, "no-permission");
                 return true;
             }
@@ -67,18 +72,30 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("on".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.admin")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             plugin.setRuntimeEnabled(true);
             plugin.getMessages().send(sender, "enabled-global");
             return true;
         }
 
         if ("off".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.admin")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             plugin.setRuntimeEnabled(false);
             plugin.getMessages().send(sender, "disabled-global");
             return true;
         }
 
         if ("menu".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.admin")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             if (!(sender instanceof Player)) {
                 plugin.getMessages().send(sender, "player-only");
                 return true;
@@ -88,6 +105,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("detections".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.admin")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             if (!(sender instanceof Player)) {
                 plugin.getMessages().send(sender, "player-only");
                 return true;
@@ -126,6 +147,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("bypass".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.admin")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             Player target = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : (sender instanceof Player ? (Player) sender : null);
             if (target == null) {
                 plugin.getMessages().send(sender, "player-not-found", "%player%", args.length >= 2 ? args[1] : "");
@@ -145,6 +170,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("alerts".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.alerts")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             if (!(sender instanceof Player)) {
                 plugin.getMessages().send(sender, "player-only");
                 return true;
@@ -159,6 +188,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("testmode".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.admin")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             if (!(sender instanceof Player)) {
                 plugin.getMessages().send(sender, "player-only");
                 return true;
@@ -175,6 +208,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("preview".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.preview")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             if (!(sender instanceof Player)) {
                 plugin.getMessages().send(sender, "player-only");
                 return true;
@@ -191,6 +228,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("togglereveal".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.admin")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             if (!(sender instanceof Player)) {
                 plugin.getMessages().send(sender, "player-only");
                 return true;
@@ -215,6 +256,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("score".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.violations")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             if (args.length < 2) {
                 sender.sendMessage(ChatColor.RED + "Usage: /bs score <player>");
                 return true;
@@ -235,6 +280,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("violations".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.violations")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             if (args.length < 2) {
                 sender.sendMessage(ChatColor.RED + "Usage: /bs violations <player>");
                 return true;
@@ -257,7 +306,7 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("clear".equals(sub)) {
-            if (!sender.hasPermission("blindspot.violations.clear") && !sender.hasPermission("blindspot.admin")) {
+            if (!hasPerm(sender, "blindspot.violations.clear")) {
                 plugin.getMessages().send(sender, "no-permission");
                 return true;
             }
@@ -301,6 +350,10 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("bases".equals(sub)) {
+            if (!hasPerm(sender, "blindspot.admin")) {
+                plugin.getMessages().send(sender, "no-permission");
+                return true;
+            }
             List<String> templates = plugin.getDecoyManager().listBaseTemplates();
             sender.sendMessage(ChatColor.AQUA + "Fake base templates (" + templates.size() + ") in "
                     + plugin.getDecoyManager().getBasesDirectory().getName() + "/:");
@@ -311,7 +364,7 @@ public final class BlindspotCommand implements CommandExecutor, TabCompleter {
         }
 
         if ("panel".equals(sub)) {
-            if (!sender.hasPermission("blindspot.panel") && !sender.hasPermission("blindspot.admin")) {
+            if (!hasPerm(sender, "blindspot.panel")) {
                 plugin.getMessages().send(sender, "no-permission");
                 return true;
             }

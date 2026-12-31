@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.blindspot'
-version = '1.0.5'
+version = '1.0.6'
 description = 'Open-source packet-level Anti-Xray, Anti-ESP & Anti-Freecam plugin for Bukkit, Spigot, Paper, Purpur, Leaf and Folia (1.16 - 1.21+)'
 
 java {

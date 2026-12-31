@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.6 — Instant Full-Cave Loading (`SURFACE_ONLY`) & Zero-False-Positive Staff Alerts
+- Added depth-aware `strict-cave.mode: "SURFACE_ONLY"` (default) with `surface-hysteresis: 8`: while on the surface, everything below `hide-level` is solid rock (blocks Freecam completely); once you physically descend below `hide-level`, cave air loads 100% instantly at full render distance with **zero receding deepslate walls**, while Anti-Xray (ores, storage, spawners, redstone, underground structures, TileEntity stripping) and Anti-ESP stay 100% active.
+- Fixed underground lava masking in `SURFACE_ONLY` mode to hide only sealed lava pockets (all 6 neighbors occluding) when underground so natural cave lava lakes never turn into fake stone walls.
+- Overhauled staff alerts for **`[X-Ray]`**, **`[Freecam]`**, **`[ESP]`**, and **`[Client]`** delivered to all OPs (`isOp()`) and staff with `blindspot.alerts` / `blindspot.admin` (plus console warnings) with world + coordinates and a 10s per-player per-check anti-spam cooldown.
+- Eliminated false positives: strictly exempts Spectator, Creative, Flying, recent gamemode switches (5s), recent teleports (3s), normal stone mining, exposed cave-ore mining, and single-tick hidden-dig lag spikes (requires 2 confirmed non-LOS hidden digs within 60s).
+- Added Freecam out-of-body reach/through-wall interact checks, Freecam dig-reach checks, Anti-ESP hidden-entity interaction checks, and blacklisted cheat-mod `REGISTER` plugin-channel scanning (without flagging legit Fabric/Sodium/Iris/Xaero mods).
+- Fixed permission checks across all `/bs` subcommands (`hasPerm(sender, perm)` checks OP + specific node + `blindspot.admin`).
+- Added `AlertAndDetectionTest` (`5` unit tests — `37/37` tests passing).
+
 ## 1.0.5 — Wall-Aware Seamless Cave Visibility (Zero Fake-Wall Pop-In)
 - Replaced the naive 14-block blind sphere cave reveal with a zero-allocation, wall-aware 3D BFS + Line-Of-Sight `CaveVisibilitySolver`.
 - Honest players walking inside open caves now see seamlessly up to `44` blocks ahead (`view-radius: 44`) with a `16`-block 360° connected-air corner buffer (`shell-radius: 16`) and `2`-block curve allowance (`bend-allowance: 2`) — eliminating fake stone walls popping open while walking.

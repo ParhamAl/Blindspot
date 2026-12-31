@@ -23,12 +23,15 @@ public final class SuspicionTracker {
         void onViolation(ViolationRecord record, double totalScore, String level, BlindspotConfig config);
     }
 
+    private static final long ALERT_COOLDOWN_MS = 10_000L;
+
     private final ConcurrentHashMap<UUID, Double> scores = new ConcurrentHashMap<UUID, Double>();
     private final ConcurrentHashMap<UUID, Deque<ViolationRecord>> violations = new ConcurrentHashMap<UUID, Deque<ViolationRecord>>();
     private final ConcurrentHashMap<UUID, RollingMineStats> mineStats = new ConcurrentHashMap<UUID, RollingMineStats>();
     private final ConcurrentHashMap<UUID, RateWindow> diamondRates = new ConcurrentHashMap<UUID, RateWindow>();
     private final ConcurrentHashMap<UUID, RateWindow> debrisRates = new ConcurrentHashMap<UUID, RateWindow>();
     private final ConcurrentHashMap<UUID, RateWindow> emeraldRates = new ConcurrentHashMap<UUID, RateWindow>();
+    private final ConcurrentHashMap<String, Long> lastAlertSentMs = new ConcurrentHashMap<String, Long>();
 
     private volatile ViolationListener listener;
 
@@ -42,8 +45,9 @@ public final class SuspicionTracker {
                              BlindspotConfig config) {
         if (!config.isDetectionEnabled() || playerId == null) return getScore(playerId);
 
-        boolean async = !Bukkit.isPrimaryThread();
-        if (Bukkit.getServer() != null) {
+        boolean hasServer = Bukkit.getServer() != null;
+        boolean async = hasServer && !Bukkit.isPrimaryThread();
+        if (hasServer) {
             try {
                 XrayFlagEvent flagEvent = new XrayFlagEvent(playerId, playerName, check, detail, weight, async);
                 Bukkit.getPluginManager().callEvent(flagEvent);
@@ -70,7 +74,7 @@ public final class SuspicionTracker {
             }
         }
 
-        if (Bukkit.getServer() != null) {
+        if (hasServer) {
             try {
                 XrayViolationEvent vEvent = new XrayViolationEvent(
                         playerId, playerName, check, detail, newScore, level, async);
@@ -80,10 +84,36 @@ public final class SuspicionTracker {
         }
 
         ViolationListener l = this.listener;
-        if (l != null && !"CLEAN".equals(level)) {
+        if (l != null && !"CLEAN".equals(level)
+                && shouldNotifyAlert(playerId, check, record.timestampMs, ALERT_COOLDOWN_MS)) {
             l.onViolation(record, newScore, level, config);
         }
         return newScore;
+    }
+
+    public static String classifyCategory(String check) {
+        if (check == null) return "X-Ray";
+        String lower = check.toLowerCase();
+        if (lower.startsWith("freecam") || lower.startsWith("impossible-reach")) {
+            return "Freecam";
+        }
+        if (lower.startsWith("esp")) {
+            return "ESP";
+        }
+        if (lower.startsWith("client")) {
+            return "Client";
+        }
+        return "X-Ray";
+    }
+
+    private boolean shouldNotifyAlert(UUID playerId, String check, long nowMs, long cooldownMs) {
+        String key = playerId.toString() + ":" + (check != null ? check : "unknown");
+        Long prev = lastAlertSentMs.get(key);
+        if (prev != null && nowMs - prev < cooldownMs) {
+            return false;
+        }
+        lastAlertSentMs.put(key, nowMs);
+        return true;
     }
 
     /**
@@ -160,6 +190,8 @@ public final class SuspicionTracker {
         diamondRates.remove(playerId);
         debrisRates.remove(playerId);
         emeraldRates.remove(playerId);
+        String prefix = playerId.toString() + ":";
+        lastAlertSentMs.keySet().removeIf(k -> k.startsWith(prefix));
         Deque<ViolationRecord> deque = violations.remove(playerId);
         if (deque == null) return 0;
         synchronized (deque) {
@@ -174,6 +206,7 @@ public final class SuspicionTracker {
         diamondRates.clear();
         debrisRates.clear();
         emeraldRates.clear();
+        lastAlertSentMs.clear();
     }
 
     /**

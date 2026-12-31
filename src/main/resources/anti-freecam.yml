@@ -20,6 +20,12 @@ hide-level:
 # even a 1-block solid wall stay 100% hidden.
 strict-cave:
   enabled: true
+  # SURFACE_ONLY: 100% solid rock underground when on the surface (blocks freecam),
+  # and instant full-distance cave loading once you physically descend below hide-level
+  # (zero receding deepslate walls inside caves!). ALWAYS: wall-aware BFS even underground.
+  mode: "SURFACE_ONLY"
+  # Hysteresis blocks above hide-level before re-entering surface masking (prevents flicker)
+  surface-hysteresis: 8
   # 360-degree connected-air near-corner buffer (strictly blocked by solid walls)
   shell-radius: 16
   # Forward line-of-sight view distance inside open caves (up to 48 blocks)

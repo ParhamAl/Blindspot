@@ -156,16 +156,30 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
 
         // Wire violation alerts, Discord webhook & punishments
         this.suspicionTracker.setViolationListener((record, totalScore, level, cfg) -> {
+            String category = SuspicionTracker.classifyCategory(record.check);
             String alertMsg = messages.format("alert-format",
+                    "%category%", category,
                     "%level%", level,
                     "%player%", record.playerName,
                     "%check%", record.check,
                     "%detail%", record.detail,
+                    "%world%", record.worldName != null ? record.worldName : "unknown",
+                    "%x%", String.valueOf(record.x),
+                    "%y%", String.valueOf(record.y),
+                    "%z%", String.valueOf(record.z),
                     "%score%", String.format("%.1f", totalScore));
+            getLogger().warning("[ALERT][" + category + "] " + record.playerName + " -> " + record.check
+                    + " (" + record.detail + ") @ " + record.worldName
+                    + " (" + record.x + "," + record.y + "," + record.z + ") Score="
+                    + String.format("%.1f", totalScore));
             schedulerBridge.runGlobal(() -> {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     PlayerState st = playerStates.get(p.getUniqueId());
-                    if (st != null && st.hasAlertsPerm() && st.isAlertsEnabled()) {
+                    boolean canReceive = p.isOp()
+                            || (st != null && (st.isOp() || st.hasAlertsPerm()))
+                            || p.hasPermission("blindspot.alerts")
+                            || p.hasPermission("blindspot.admin");
+                    if (canReceive && (st == null || st.isAlertsEnabled())) {
                         p.sendMessage(messages.getPrefix() + alertMsg);
                     }
                 }
@@ -262,6 +276,9 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
                     capturePlayerSnapshot(player, state);
 
                     if (!cfg.isWorldEnabled(state.getWorldName())) return;
+
+                    // Depth-aware SURFACE_ONLY <-> Underground cave mode transition (zero receding walls!)
+                    checkUndergroundTransition(player, state, cfg);
 
                     // Anti-Freecam cave hysteresis
                     if (cfg.isAntiFreecamEnabled() && !isBypassedFreecam(state, cfg)) {
@@ -378,15 +395,46 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
                 WorldHeightCompat.getMinHeight(loc.getWorld()),
                 WorldHeightCompat.getMaxHeight(loc.getWorld())
         );
+        state.setFlying(player.isFlying());
         state.updatePermissions(
                 player.hasPermission("blindspot.bypass"),
                 player.hasPermission("blindspot.bypass.antixray"),
                 player.hasPermission("blindspot.bypass.antifreecam"),
                 player.hasPermission("blindspot.bypass.antiesp"),
                 player.hasPermission("blindspot.bypass.detections"),
-                player.hasPermission("blindspot.alerts") || player.hasPermission("blindspot.admin"),
-                player.hasPermission("blindspot.admin")
+                player.isOp() || player.hasPermission("blindspot.alerts") || player.hasPermission("blindspot.admin"),
+                player.isOp() || player.hasPermission("blindspot.admin")
         );
+    }
+
+    public void checkUndergroundTransition(Player player, PlayerState state, BlindspotConfig cfg) {
+        if (!cfg.isAntiFreecamEnabled() || isBypassedFreecam(state, cfg) || !cfg.isSurfaceOnlyCaveMode()) {
+            return;
+        }
+        int hideLevel = cfg.getHideLevelForWorld(state.getWorldName());
+        boolean next = PlayerState.computeNextUndergroundMode(
+                state.isUndergroundCaveMode(), state.getEyeY(), hideLevel, cfg.getSurfaceHysteresis());
+        if (next != state.isUndergroundCaveMode()) {
+            state.setUndergroundCaveMode(next);
+            state.getStrictOpenCaves().clear();
+            refreshPlayerChunks(player);
+        }
+    }
+
+    public boolean isExemptFromAlerts(PlayerState state, BlindspotConfig cfg) {
+        return isExemptFromAlerts(state, cfg, System.currentTimeMillis());
+    }
+
+    public boolean isExemptFromAlerts(PlayerState state, BlindspotConfig cfg, long nowMs) {
+        if (state == null) return true;
+        return isExemptFromAlertsCore(state, isBypassedDetections(state, cfg), nowMs);
+    }
+
+    public static boolean isExemptFromAlertsCore(PlayerState state, boolean bypassedDetections, long nowMs) {
+        if (state == null || bypassedDetections) return true;
+        if (state.isInSpectator() || state.isInCreative() || state.isFlying()) return true;
+        if (nowMs - state.getLastGameModeChangeMs() < 5000L) return true;
+        return nowMs - state.getLastTeleportMs() < 3000L;
     }
 
     public PlayerState createOrGetPlayerState(Player player) {

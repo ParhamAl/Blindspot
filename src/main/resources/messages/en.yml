@@ -17,7 +17,7 @@ testmode-off: "&aTest mode &lDISABLED&a."
 preview-on: "&bCheater preview enabled. Run &f/blindspot preview &bagain to exit."
 preview-off: "&aCheater preview disabled."
 score-line: "&7Score for &f%player%&7: &e%score% &8(&f%level%&8) &7| Violations: &f%violations%"
-alert-format: "&c[%level%] &f%player% &7triggered &e%check% &8(&7%detail%&8) &7Score: &f%score%"
+alert-format: "&c[%category% | %level%] &f%player% &7-> &e%check% &8(&7%detail%&8) &7@ &f%world% (%x%,%y%,%z%) &7Score: &f%score%"
 why-header: "&bVisibility diagnostics for &f%player%&b:"
 help-lines:
   - "&b&lBlindspot &7v%version% &8- &7Open-source Anti-Xray, ESP & Freecam"

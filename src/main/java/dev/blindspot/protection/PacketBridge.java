@@ -7,6 +7,7 @@ import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.util.Vector3i;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerDigging;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPluginMessage;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockEntityData;
@@ -293,16 +294,20 @@ public final class PacketBridge extends PacketListenerAbstract {
         }
         if (type == null) return;
 
-        // 1. Client Brand / Mod detection
+        // 1. Client Brand / Mod channel detection
         if (type == PacketType.Play.Client.PLUGIN_MESSAGE && config.isClientBrandEnabled()) {
             try {
                 WrapperPlayClientPluginMessage pm = new WrapperPlayClientPluginMessage(event);
                 String channel = pm.getChannelName();
-                if ("minecraft:brand".equals(channel) || "MC|Brand".equals(channel)) {
-                    byte[] data = pm.getData();
-                    if (data != null && data.length > 0) {
+                byte[] data = pm.getData();
+                if (data != null && data.length > 0) {
+                    if ("minecraft:brand".equals(channel) || "MC|Brand".equals(channel)) {
                         String raw = new String(data, StandardCharsets.UTF_8).replaceAll("[\\x00-\\x1F]", "").trim();
                         plugin.getClientBrandChecker().handleBrand(player, state, raw, config);
+                    } else if ("minecraft:register".equals(channel) || "REGISTER".equals(channel)) {
+                        String raw = new String(data, StandardCharsets.UTF_8);
+                        plugin.getClientBrandChecker().handleRegisterChannels(
+                                player, state, raw, config, plugin.isExemptFromAlerts(state, config));
                     }
                 }
             } catch (Throwable ignored) {
@@ -310,24 +315,40 @@ public final class PacketBridge extends PacketListenerAbstract {
             return;
         }
 
-        // 2. Connection-thread dig validation & anti-ghost-block auto-correction
+        // 2. Connection-thread dig validation, Freecam reach & anti-ghost-block auto-correction
         if (type == PacketType.Play.Client.PLAYER_DIGGING) {
             try {
                 WrapperPlayClientPlayerDigging dig = new WrapperPlayClientPlayerDigging(event);
                 if (dig.getAction() == DiggingAction.START_DIGGING) {
                     Vector3i pos = dig.getBlockPosition();
+                    boolean exempt = plugin.isExemptFromAlerts(state, config);
+                    plugin.getImpossibleActionChecks().checkFreecamDigReach(
+                            player, state, pos.getX(), pos.getY(), pos.getZ(), config, exempt);
                     boolean suspicious = plugin.getDigValidator().handleDigStart(
                             player, state, pos.getX(), pos.getY(), pos.getZ(), config);
-                    if (suspicious && !plugin.isBypassedDetections(state, config)
-                            && (!state.isBedrock() || !config.isBedrockSkipImpossible())) {
+                    if (suspicious && !exempt
+                            && (!state.isBedrock() || !config.isBedrockSkipImpossible())
+                            && state.recordHiddenDigHit(System.currentTimeMillis(), 60_000L) >= 2) {
                         plugin.getSuspicionTracker().recordFlag(
                                 player.getUniqueId(), player.getName(), state.getWorldName(),
                                 pos.getX(), pos.getY(), pos.getZ(),
-                                "hidden-ore-approach", "Started digging masked block without LOS",
-                                config.getWeightHiddenOreApproach(), config
+                                "xray-hidden-dig", "Repeatedly dug masked block without LOS",
+                                30.0, config
                         );
                     }
                 }
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+
+        // 3. Anti-ESP hidden entity interaction detection
+        if (type == PacketType.Play.Client.INTERACT_ENTITY) {
+            try {
+                WrapperPlayClientInteractEntity ie = new WrapperPlayClientInteractEntity(event);
+                plugin.getImpossibleActionChecks().checkEspHiddenEntityInteract(
+                        player, state, ie.getEntityId(), config,
+                        plugin.isExemptFromAlerts(state, config));
             } catch (Throwable ignored) {
             }
         }

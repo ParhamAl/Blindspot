@@ -79,6 +79,8 @@ public final class ChunkMasker {
                 && (!state.isBedrock() || config.isBedrockAntiFreecam())
                 && !state.isCategoryRevealed(RevealCategory.FREECAM)
                 && !state.isCategoryRevealed(RevealCategory.ALL);
+        boolean fillCaveAir = hideFreecam
+                && (!config.isSurfaceOnlyCaveMode() || !state.isUndergroundCaveMode());
         boolean hideLava = config.isLavaHiddenInWorld(worldName) && !bypassXray;
 
         int hideLevel = config.getHideLevelForWorld(worldName);
@@ -103,7 +105,7 @@ public final class ChunkMasker {
                 int worldY = sectionBaseY + ly;
                 if (worldY < minY || worldY >= maxY) continue;
 
-                boolean belowHideLevel = hideFreecam && worldY < hideLevel;
+                boolean belowHideLevel = fillCaveAir && worldY < hideLevel;
                 boolean skybaseLayer = hideSkybase && worldY >= config.getSkybaseMinY();
                 int envFill = (env == World.Environment.NORMAL && worldY < 0) ? deepslateFill : defaultFill;
 
@@ -141,11 +143,13 @@ public final class ChunkMasker {
                         if ((flags & BlockStateCache.FLAG_LAVA) != 0) {
                             index.setLava(worldX, worldY, worldZ, stateId, true);
                             if (hideLava && worldY < hideLevel && !state.isEyesInLava()) {
-                                if (hideFreecam) {
-                                    index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
+                                if (fillCaveAir || isSealedInSection(section, lx, ly, lz, stateCache)) {
+                                    if (fillCaveAir) {
+                                        index.putFreecamMasked(worldX, worldY, worldZ, stateId, envFill);
+                                    }
+                                    section.set(lx, ly, lz, envFill);
+                                    modified = true;
                                 }
-                                section.set(lx, ly, lz, envFill);
-                                modified = true;
                             }
                             continue;
                         }
@@ -266,6 +270,18 @@ public final class ChunkMasker {
         double dx = cx - px;
         double dz = cz - pz;
         return dx * dx + dz * dz;
+    }
+
+    private static boolean isSealedInSection(BaseChunk section, int lx, int ly, int lz, BlockStateCache cache) {
+        if (lx <= 0 || lx >= 15 || ly <= 0 || ly >= 15 || lz <= 0 || lz >= 15) {
+            return false;
+        }
+        return (cache.getFlags(section.getBlockId(lx + 1, ly, lz)) & BlockStateCache.FLAG_OCCLUDER) != 0
+                && (cache.getFlags(section.getBlockId(lx - 1, ly, lz)) & BlockStateCache.FLAG_OCCLUDER) != 0
+                && (cache.getFlags(section.getBlockId(lx, ly + 1, lz)) & BlockStateCache.FLAG_OCCLUDER) != 0
+                && (cache.getFlags(section.getBlockId(lx, ly - 1, lz)) & BlockStateCache.FLAG_OCCLUDER) != 0
+                && (cache.getFlags(section.getBlockId(lx, ly, lz + 1)) & BlockStateCache.FLAG_OCCLUDER) != 0
+                && (cache.getFlags(section.getBlockId(lx, ly, lz - 1)) & BlockStateCache.FLAG_OCCLUDER) != 0;
     }
 
     private static boolean isInsideBodySafetyBox(int worldX, int worldY, int worldZ, PlayerState state) {

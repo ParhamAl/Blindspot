@@ -40,6 +40,10 @@ public final class PlayerState {
     private volatile boolean darkened;
     private volatile boolean inCreative;
     private volatile boolean inSpectator;
+    private volatile boolean flying;
+    private volatile boolean undergroundCaveMode;
+    private volatile long lastGameModeChangeMs;
+    private volatile long lastTeleportMs;
     private volatile boolean isOp;
     private volatile boolean hasBypassPerm;
     private volatile boolean hasAntixrayBypassPerm;
@@ -80,6 +84,9 @@ public final class PlayerState {
     private final AtomicLong lastRightClickRevealMs = new AtomicLong(0L);
     // Near-decoy alert cooldown
     private final AtomicLong lastNearDecoyMs = new AtomicLong(0L);
+    // Confirmed non-LOS hidden dig streak (prevents 1-tick lag false positives)
+    private final AtomicLong lastHiddenDigMs = new AtomicLong(0L);
+    private final java.util.concurrent.atomic.AtomicInteger hiddenDigStreak = new java.util.concurrent.atomic.AtomicInteger(0);
     // Spawn packet check budget
     private final AtomicLong spawnWindowStartMs = new AtomicLong(0L);
     private volatile int spawnChecksInWindow = 0;
@@ -139,6 +146,26 @@ public final class PlayerState {
     public void setGameModeFlags(boolean inCreative, boolean inSpectator) {
         this.inCreative = inCreative;
         this.inSpectator = inSpectator;
+    }
+
+    public int recordHiddenDigHit(long nowMs, long windowMs) {
+        long prev = lastHiddenDigMs.getAndSet(nowMs);
+        if (prev == 0L || nowMs - prev > windowMs) {
+            hiddenDigStreak.set(1);
+            return 1;
+        }
+        return hiddenDigStreak.incrementAndGet();
+    }
+
+    public static boolean computeNextUndergroundMode(boolean currentUnderground, double eyeY,
+                                                     int hideLevel, int hysteresis) {
+        if (!currentUnderground && eyeY < hideLevel) {
+            return true;
+        }
+        if (currentUnderground && eyeY >= hideLevel + hysteresis) {
+            return false;
+        }
+        return currentUnderground;
     }
 
     public void updateWorldMetadata(org.bukkit.World.Environment env, int minY, int maxY) {
@@ -303,6 +330,14 @@ public final class PlayerState {
     public boolean isDarkened() { return darkened; }
     public boolean isInCreative() { return inCreative; }
     public boolean isInSpectator() { return inSpectator; }
+    public boolean isFlying() { return flying; }
+    public void setFlying(boolean flying) { this.flying = flying; }
+    public boolean isUndergroundCaveMode() { return undergroundCaveMode; }
+    public void setUndergroundCaveMode(boolean undergroundCaveMode) { this.undergroundCaveMode = undergroundCaveMode; }
+    public long getLastGameModeChangeMs() { return lastGameModeChangeMs; }
+    public void setLastGameModeChangeMs(long lastGameModeChangeMs) { this.lastGameModeChangeMs = lastGameModeChangeMs; }
+    public long getLastTeleportMs() { return lastTeleportMs; }
+    public void setLastTeleportMs(long lastTeleportMs) { this.lastTeleportMs = lastTeleportMs; }
     public boolean isOp() { return isOp; }
     public boolean hasBypassPerm() { return hasBypassPerm; }
     public boolean hasAntixrayBypassPerm() { return hasAntixrayBypassPerm; }
