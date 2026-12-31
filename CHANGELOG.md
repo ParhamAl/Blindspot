@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 — Underground Structure & Lava Hiding
+- Added underground structure block masking (Trial Chambers copper/tuff/vaults, Ancient City sculk, amethyst geodes, cobwebs, rails) applied strictly below `hide-level` so surface builds stay untouched.
+- Enabled hidden lava masking (`lava.enabled: true`) by default so underground lava pockets do not expose cave silhouettes to X-ray or Freecam.
+- Expanded `refreshPlayerChunks` radius to full player view distance (up to 8 chunks) when toggling `/bs bypass`.
+
 ## 1.0.1 — Diagnostics, Spawn Chunk & GrimAC Fixes
 - Fixed initial spawn `CHUNK_DATA` packets sent before `PlayerJoinEvent` so first-join chunks are always masked.
 - Stripped embedded `TileEntity` entries from `CHUNK_DATA` and cancelled `BLOCK_ENTITY_DATA` packets for hidden blocks (blocks ChestESP/SpawnerESP NBT reads).

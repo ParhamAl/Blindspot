@@ -257,7 +257,7 @@ public final class BlindspotConfig {
         this.rightClickCooldownMs = clampLong(xray.getLong("mining.right-click-reveal.cooldown-ms", 150L), 0L, 5000L);
         this.digValidationEnabled = xray.getBoolean("mining.dig-validation.enabled", true);
         this.digAutoCorrect = xray.getBoolean("mining.dig-validation.auto-correct-ghost-blocks", true);
-        this.hideLava = xray.getBoolean("lava.enabled", false);
+        this.hideLava = xray.getBoolean("lava.enabled", true);
         this.lavaEyeSight = clamp(xray.getInt("lava.eye-sight-distance", 5), 1, 16);
         this.lavaWorlds = new HashSet<String>(xray.getStringList("lava.worlds"));
         this.fakeMatchNeighbors = xray.getBoolean("fake-blocks.match-neighbors", true);

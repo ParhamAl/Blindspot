@@ -42,6 +42,32 @@ public final class MaterialRegistry {
             "WAXED_COPPER_CHEST", "WAXED_EXPOSED_COPPER_CHEST", "WAXED_WEATHERED_COPPER_CHEST", "WAXED_OXIDIZED_COPPER_CHEST"
     };
 
+    private static final String[] STRUCTURE_NAMES = {
+            // Underground Trial Chambers, Strongholds, Ancient Cities, Dungeons & Geodes
+            // (applied only below hide-level so surface builds stay untouched!)
+            "SPAWNER", "TRIAL_SPAWNER", "VAULT", "OMINOUS_VAULT",
+            "COPPER_BLOCK", "EXPOSED_COPPER", "WEATHERED_COPPER", "OXIDIZED_COPPER",
+            "WAXED_COPPER_BLOCK", "WAXED_EXPOSED_COPPER", "WAXED_WEATHERED_COPPER", "WAXED_OXIDIZED_COPPER",
+            "CUT_COPPER", "EXPOSED_CUT_COPPER", "WEATHERED_CUT_COPPER", "OXIDIZED_CUT_COPPER",
+            "WAXED_CUT_COPPER", "WAXED_EXPOSED_CUT_COPPER", "WAXED_WEATHERED_CUT_COPPER", "WAXED_OXIDIZED_CUT_COPPER",
+            "CHISELED_COPPER", "EXPOSED_CHISELED_COPPER", "WEATHERED_CHISELED_COPPER", "OXIDIZED_CHISELED_COPPER",
+            "WAXED_CHISELED_COPPER", "WAXED_EXPOSED_CHISELED_COPPER", "WAXED_WEATHERED_CHISELED_COPPER", "WAXED_OXIDIZED_CHISELED_COPPER",
+            "COPPER_GRATE", "EXPOSED_COPPER_GRATE", "WEATHERED_COPPER_GRATE", "OXIDIZED_COPPER_GRATE",
+            "WAXED_COPPER_GRATE", "WAXED_EXPOSED_COPPER_GRATE", "WAXED_WEATHERED_COPPER_GRATE", "WAXED_OXIDIZED_COPPER_GRATE",
+            "COPPER_BULB", "EXPOSED_COPPER_BULB", "WEATHERED_COPPER_BULB", "OXIDIZED_COPPER_BULB",
+            "WAXED_COPPER_BULB", "WAXED_EXPOSED_COPPER_BULB", "WAXED_WEATHERED_COPPER_BULB", "WAXED_OXIDIZED_COPPER_BULB",
+            "COPPER_DOOR", "EXPOSED_COPPER_DOOR", "WEATHERED_COPPER_DOOR", "OXIDIZED_COPPER_DOOR",
+            "WAXED_COPPER_DOOR", "WAXED_EXPOSED_COPPER_DOOR", "WAXED_WEATHERED_COPPER_DOOR", "WAXED_OXIDIZED_COPPER_DOOR",
+            "COPPER_TRAPDOOR", "EXPOSED_COPPER_TRAPDOOR", "WEATHERED_COPPER_TRAPDOOR", "OXIDIZED_COPPER_TRAPDOOR",
+            "WAXED_COPPER_TRAPDOOR", "WAXED_EXPOSED_COPPER_TRAPDOOR", "WAXED_WEATHERED_COPPER_TRAPDOOR", "WAXED_OXIDIZED_COPPER_TRAPDOOR",
+            "POLISHED_TUFF", "TUFF_BRICKS", "CHISELED_TUFF", "CHISELED_TUFF_BRICKS",
+            "TUFF_BRICK_STAIRS", "TUFF_BRICK_SLAB", "TUFF_BRICK_WALL",
+            "POLISHED_TUFF_STAIRS", "POLISHED_TUFF_SLAB", "POLISHED_TUFF_WALL",
+            "SCULK", "SCULK_VEIN", "SCULK_CATALYST", "SCULK_SHRIEKER", "REINFORCED_DEEPSLATE",
+            "END_PORTAL_FRAME", "INFESTED_STONE_BRICKS", "INFESTED_MOSSY_STONE_BRICKS", "INFESTED_CRACKED_STONE_BRICKS",
+            "COBWEB", "RAIL", "BUDDING_AMETHYST", "AMETHYST_CLUSTER", "AMETHYST_BLOCK"
+    };
+
     private static final String[] SPAWNER_NAMES = {
             "SPAWNER", "TRIAL_SPAWNER", "VAULT"
     };
@@ -116,18 +142,21 @@ public final class MaterialRegistry {
         Set<Material> spawners = EnumSet.noneOf(Material.class);
         Set<Material> redstone = EnumSet.noneOf(Material.class);
         Set<Material> workstations = EnumSet.noneOf(Material.class);
+        Set<Material> structures = EnumSet.noneOf(Material.class);
 
         addIfPresent(ores, ORE_NAMES);
         addIfPresent(storage, STORAGE_NAMES);
         addIfPresent(spawners, SPAWNER_NAMES);
         addIfPresent(redstone, REDSTONE_NAMES);
         addIfPresent(workstations, WORKSTATION_NAMES);
+        addIfPresent(structures, STRUCTURE_NAMES);
 
         categoryMap.put(RevealCategory.ORES, ores);
         categoryMap.put(RevealCategory.STORAGE, storage);
         categoryMap.put(RevealCategory.SPAWNERS, spawners);
         categoryMap.put(RevealCategory.REDSTONE, redstone);
         categoryMap.put(RevealCategory.WORKSTATIONS, workstations);
+        categoryMap.put(RevealCategory.STRUCTURES, structures);
 
         if (config.isHideOres()) protectedMaterials.addAll(ores);
         if (config.isHideStorage()) {
@@ -142,6 +171,10 @@ public final class MaterialRegistry {
         if (config.isHideWorkstations()) {
             protectedMaterials.addAll(workstations);
             stickyMaterials.addAll(workstations);
+        }
+        if (config.isHideStructures()) {
+            protectedMaterials.addAll(structures);
+            stickyMaterials.addAll(structures);
         }
         for (String custom : config.getCustomHiddenBlocks()) {
             Material m = safeMatch(custom);

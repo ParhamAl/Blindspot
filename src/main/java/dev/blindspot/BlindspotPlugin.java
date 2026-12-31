@@ -402,7 +402,7 @@ public final class BlindspotPlugin extends JavaPlugin implements BlindspotApi {
             org.bukkit.World w = player.getWorld();
             int cx = player.getLocation().getChunk().getX();
             int cz = player.getLocation().getChunk().getZ();
-            int r = Math.min(4, Math.max(2, w.getViewDistance() / 2));
+            int r = Math.min(8, Math.max(4, w.getViewDistance()));
             for (int x = cx - r; x <= cx + r; x++) {
                 for (int z = cz - r; z <= cz + r; z++) {
                     final int fx = x;

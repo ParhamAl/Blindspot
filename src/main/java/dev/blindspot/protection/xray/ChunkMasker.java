@@ -152,6 +152,12 @@ public final class ChunkMasker {
                         }
 
                         if ((flags & BlockStateCache.FLAG_PROTECTED) != 0) {
+                            RevealCategory cat = stateCache.getCategory(stateId);
+                            // Keep decorative structure blocks (e.g. copper/tuff/amethyst) visible above hide-level
+                            // so surface builds are never altered!
+                            if (cat == RevealCategory.STRUCTURES && worldY >= hideLevel) {
+                                continue;
+                            }
                             boolean sticky = (flags & BlockStateCache.FLAG_STICKY) != 0;
                             boolean ore = (flags & BlockStateCache.FLAG_ORE) != 0;
                             int disguise = config.isFakeMatchNeighbors()
@@ -161,7 +167,6 @@ public final class ChunkMasker {
 
                             if (!hideXray) continue;
 
-                            RevealCategory cat = stateCache.getCategory(stateId);
                             if (cat != null && state.isCategoryRevealed(cat)) {
                                 continue;
                             }

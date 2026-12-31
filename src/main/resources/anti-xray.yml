@@ -47,7 +47,7 @@ mining:
 
 # Hide lava pockets in caves until close / eyes in lava
 lava:
-  enabled: false
+  enabled: true
   eye-sight-distance: 5
   worlds:
     - "world"
